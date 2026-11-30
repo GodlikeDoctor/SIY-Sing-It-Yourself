@@ -8,7 +8,7 @@
 |---|---|---|
 | 0.1a | Home screen navigation shell | ✅ Done |
 | 0.1b | Song upload, storage, playback | ✅ Done |
-| 0.1c | Key/BPM/chord analysis, vocal range, transposition, arrangements | ✅ Done |
+| 0.1c | Key/BPM/chord analysis, vocal range, transposition, arrangements | ✅ Done (fix pass applied) |
 | 0.2 | Vocal separation and melody extraction | ⬜ Next |
 | 0.3 | Harmony generation | ⬜ Future |
 | 0.4 | Individual vocal parts and practice tracks | ⬜ Future |
@@ -19,6 +19,18 @@
 
 ## Development Log
 
+### 2026-11-30 — 0.1c fix pass: chord smoothing + melody band (first real-device test)
+
+First real-device test (Android phone, Codespaces, remix track):
+- ✅ BPM 127.8 plausible; key G# plausible; analysis completed with working progress UI
+- ❌ Chord timeline flickered — hundreds of changes, one per ~0.4s window
+- ❌ Melody range read D#2–F5 — tracker was picking up bass synth
+
+Fixes:
+- Chord detection now uses ~1.5s windows, requires a confidence margin plus two consecutive wins before accepting a change, and snaps changes to the nearest beat
+- Melody tracking band narrowed from 80–1000 Hz to 120–800 Hz (vocal register, out of bass territory)
+- **Open question:** no transposition suggestion appeared during the test — verify whether vocal range was saved; if it was and still no suggestion, that's a bug to chase
+
 ### 2026-11-30 — Milestone 0.1c: analysis, vocal range, transposition
 
 - Analysis engine (`src/audio-engine/analysis/`): chroma + Krumhansl-Schmuckler key detection, spectral-flux BPM, triad-template chord timeline, dominant-pitch melody track — all pure TS, runs in a Web Worker (`src/workers/analysis.worker.ts`) so the UI never freezes
@@ -28,8 +40,6 @@
 - Arrangements: save transposed versions (song, shift, new key, BPM) and play them back from My Arrangements
 - All five home destinations are now real screens — no placeholders remain
 - Analysis results are labeled as estimates in the UI (ADR-008)
-- **Needs real-device verification:** mic pitch tracking, analysis accuracy on real songs, pitch-shift quality on phone speakers
-- **Next up:** v0.2 — vocal separation and melody extraction (ML-based; will require an ONNX-runtime or similar ADR)
 
 ### 2026-11-30 — Milestone 0.1b: song upload, storage, playback
 

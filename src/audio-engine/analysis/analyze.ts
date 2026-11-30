@@ -9,6 +9,12 @@
  * triad-template chords). Reliable on clear recordings, approximate on
  * dense or heavily produced mixes. The UI must present results as
  * estimates, not gospel.
+ *
+ * Chord smoothing (v0.1c fix, logged in DEVELOPMENT_ROADMAP):
+ * raw per-window chords are twitchy on real recordings, so chords are
+ * detected over ~1.5s windows, must win by a confidence margin AND persist
+ * for two consecutive windows before a change is accepted, and accepted
+ * changes snap to the nearest beat.
  */
 
 import {
@@ -28,6 +34,11 @@ const MINOR_PROFILE = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.6
 
 const ANALYSIS_FRAME = 4096;
 const ANALYSIS_HOP = 2048;
+
+// Melody tracking band: 120–800 Hz keeps us in the vocal register and out
+// of the bass synth / kick territory that polluted early results.
+const MELODY_MIN_HZ = 120;
+const MELODY_MAX_HZ = 800;
 
 function pearsonCorrelation(a: ArrayLike<number>, b: ArrayLike<number>): number {
   let sumA = 0;
@@ -138,7 +149,7 @@ function extractFrames(pcm: Float32Array, sampleRate: number, onProgress?: (pct:
     chroma.push(chromaFromMagnitudes(mags, sampleRate));
     times.push((f * ANALYSIS_HOP) / sampleRate);
 
-    const domFreq = dominantFrequency(mags, sampleRate, 80, 1000);
+    const domFreq = dominantFrequency(mags, sampleRate, MELODY_MIN_HZ, MELODY_MAX_HZ);
     if (domFreq !== null) {
       melody.push({ time: (f * ANALYSIS_HOP) / sampleRate, midi: frequencyToMidi(domFreq) });
     }
@@ -179,47 +190,94 @@ function detectKey(chromaFrames: Float32Array[]): { root: number; mode: 'major' 
   return { root: bestRoot, mode: bestMode };
 }
 
-function detectChords(chromaFrames: Float32Array[], times: number[]): ChordEvent[] {
-  // ~0.75s windows with 50% overlap
-  const WINDOW = 8;
-  const STEP = 4;
-  const events: ChordEvent[] = [];
-  let prevLabel = '';
+interface ChordCandidate {
+  label: string;
+  root: number;
+  quality: 'major' | 'minor';
+  /** Score minus runner-up; higher = more confident. */
+  margin: number;
+}
 
-  for (let start = 0; start + WINDOW <= chromaFrames.length; start += STEP) {
-    const avg = new Float32Array(12);
-    for (let f = start; f < start + WINDOW; f++) {
-      for (let i = 0; i < 12; i++) avg[i] += chromaFrames[f][i];
-    }
+function bestChordForWindow(chromaFrames: Float32Array[], start: number, length: number): ChordCandidate {
+  const avg = new Float32Array(12);
+  for (let f = start; f < start + length && f < chromaFrames.length; f++) {
+    for (let i = 0; i < 12; i++) avg[i] += chromaFrames[f][i];
+  }
 
-    // Score against the 24 triad templates.
-    let bestScore = -1;
-    let secondScore = -1;
-    let bestRoot = 0;
-    let bestQuality: 'major' | 'minor' = 'major';
+  let bestScore = -1;
+  let secondScore = -1;
+  let bestRoot = 0;
+  let bestQuality: 'major' | 'minor' = 'major';
 
-    for (let root = 0; root < 12; root++) {
-      const majScore = avg[root] + avg[(root + 4) % 12] + avg[(root + 7) % 12];
-      const minScore = avg[root] + avg[(root + 3) % 12] + avg[(root + 7) % 12];
-      for (const [score, quality] of [[majScore, 'major'], [minScore, 'minor']] as const) {
-        if (score > bestScore) {
-          secondScore = bestScore;
-          bestScore = score;
-          bestRoot = root;
-          bestQuality = quality;
-        } else if (score > secondScore) {
-          secondScore = score;
-        }
+  for (let root = 0; root < 12; root++) {
+    const majScore = avg[root] + avg[(root + 4) % 12] + avg[(root + 7) % 12];
+    const minScore = avg[root] + avg[(root + 3) % 12] + avg[(root + 7) % 12];
+    for (const [score, quality] of [[majScore, 'major'], [minScore, 'minor']] as const) {
+      if (score > bestScore) {
+        secondScore = bestScore;
+        bestScore = score;
+        bestRoot = root;
+        bestQuality = quality;
+      } else if (score > secondScore) {
+        secondScore = score;
       }
     }
+  }
 
-    // Require a small margin of confidence; otherwise hold the previous chord.
-    if (bestScore - secondScore < 0.02 && events.length > 0) continue;
+  return {
+    label: NOTE_NAMES[bestRoot] + (bestQuality === 'minor' ? 'm' : ''),
+    root: bestRoot,
+    quality: bestQuality,
+    margin: bestScore - secondScore,
+  };
+}
 
-    const label = NOTE_NAMES[bestRoot] + (bestQuality === 'minor' ? 'm' : '');
-    if (label !== prevLabel) {
-      events.push({ time: times[start], chord: label, root: bestRoot, quality: bestQuality });
-      prevLabel = label;
+/**
+ * Chord timeline with hysteresis and beat snapping.
+ *
+ * - ~1.5s windows, 50% overlap
+ * - A new chord must have a confidence margin AND win two consecutive
+ *   windows before we accept the change (kills single-window flicker)
+ * - Accepted changes snap to the nearest beat boundary
+ */
+function detectChords(chromaFrames: Float32Array[], times: number[], bpm: number): ChordEvent[] {
+  const WINDOW = 16; // ≈1.5s at 22050 Hz / 2048 hop
+  const STEP = 8;
+  const MIN_MARGIN = 0.03;
+  const beatSeconds = 60 / bpm;
+
+  const events: ChordEvent[] = [];
+  let currentLabel = '';
+  let pending: { label: string; candidate: ChordCandidate; time: number } | null = null;
+
+  for (let start = 0; start < chromaFrames.length; start += STEP) {
+    const candidate = bestChordForWindow(chromaFrames, start, WINDOW);
+    const time = times[start];
+
+    if (candidate.label === currentLabel) {
+      pending = null;
+      continue;
+    }
+
+    if (candidate.margin < MIN_MARGIN) {
+      // Too close to call — hold whatever we have.
+      pending = null;
+      continue;
+    }
+
+    if (pending && pending.label === candidate.label) {
+      // Second consecutive win: accept the change, snapped to the beat.
+      const snappedTime = Math.round(pending.time / beatSeconds) * beatSeconds;
+      events.push({
+        time: snappedTime,
+        chord: candidate.label,
+        root: candidate.root,
+        quality: candidate.quality,
+      });
+      currentLabel = candidate.label;
+      pending = null;
+    } else {
+      pending = { label: candidate.label, candidate, time };
     }
   }
 
@@ -263,7 +321,7 @@ export function analyzeAudio(
   const { chroma, melody, times } = extractFrames(pcm, sampleRate, onProgress);
 
   const key = detectKey(chroma);
-  const chords = detectChords(chroma, times);
+  const chords = detectChords(chroma, times, bpm);
 
   let melodyRange: AnalysisResult['melodyRange'] = null;
   if (melody.length >= 10) {
