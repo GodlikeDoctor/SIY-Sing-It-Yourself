@@ -130,6 +130,11 @@ body {
   line-height: 1.5;
 }
 
+.section-heading {
+  margin-top: 28px;
+  font-size: 1.15rem;
+}
+
 .primary-button {
   margin-top: 20px;
   width: 100%;
@@ -144,6 +149,24 @@ body {
 }
 
 .primary-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.secondary-button {
+  margin-top: 12px;
+  width: 100%;
+  min-height: 52px;
+  border: 1px solid var(--surface-hover);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.secondary-button:disabled {
   opacity: 0.6;
   cursor: default;
 }
@@ -178,7 +201,8 @@ body {
   font-size: 0.9rem;
 }
 
-.text-input {
+.text-input,
+.select-input {
   margin-top: 8px;
   width: 100%;
   padding: 14px 16px;
@@ -189,7 +213,7 @@ body {
   font-size: 1rem;
 }
 
-/* --- My Songs --- */
+/* --- My Songs / Arrangements --- */
 
 .empty-state {
   margin-top: 32px;
@@ -263,4 +287,129 @@ body {
   background: transparent;
   font-size: 1.05rem;
   cursor: pointer;
+}
+
+/* --- Analyze --- */
+
+.progress-wrap {
+  margin-top: 24px;
+}
+
+.progress-wrap .progress-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--accent);
+  transition: width 200ms ease;
+}
+
+.progress-wrap {
+  background: var(--surface);
+  border-radius: 8px;
+  padding-top: 0;
+}
+
+.result-cards {
+  margin-top: 20px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.result-card {
+  flex: 1;
+  min-width: 100px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.result-label {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.result-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.chord-strip {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chord-chip {
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--surface-hover);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.stepper {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stepper-button {
+  width: 56px;
+  height: 56px;
+  border: none;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1.6rem;
+  cursor: pointer;
+}
+
+.stepper-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.stepper-value {
+  flex: 1;
+  text-align: center;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.guide-player {
+  margin-top: 16px;
+  width: 100%;
+}
+
+/* --- Vocal Range --- */
+
+.pitch-display {
+  margin-top: 24px;
+  padding: 28px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.pitch-note {
+  font-size: 2.4rem;
+  font-weight: 700;
+  color: var(--accent-strong);
+}
+
+.pitch-hint {
+  color: var(--text-muted);
+  font-size: 0.85rem;
 }

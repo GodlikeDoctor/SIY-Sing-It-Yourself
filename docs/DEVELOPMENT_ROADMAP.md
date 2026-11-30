@@ -8,14 +8,28 @@
 |---|---|---|
 | 0.1a | Home screen navigation shell | ✅ Done |
 | 0.1b | Song upload, storage, playback | ✅ Done |
-| 0.1c | Key/BPM/chord analysis, vocal range, transposition | ⬜ Next |
-| 0.2 | Vocal separation and melody extraction | ⬜ Future |
+| 0.1c | Key/BPM/chord analysis, vocal range, transposition, arrangements | ✅ Done |
+| 0.2 | Vocal separation and melody extraction | ⬜ Next |
 | 0.3 | Harmony generation | ⬜ Future |
 | 0.4 | Individual vocal parts and practice tracks | ⬜ Future |
 | 0.5 | Multiple singers and assigned parts | ⬜ Future |
 | 0.6 | Remote choir functionality | ⬜ Future |
 
+**🎉 v0.1 — The Personal Music Assistant is feature-complete.**
+
 ## Development Log
+
+### 2026-11-30 — Milestone 0.1c: analysis, vocal range, transposition
+
+- Analysis engine (`src/audio-engine/analysis/`): chroma + Krumhansl-Schmuckler key detection, spectral-flux BPM, triad-template chord timeline, dominant-pitch melody track — all pure TS, runs in a Web Worker (`src/workers/analysis.worker.ts`) so the UI never freezes
+- Vocal Range screen: live mic pitch tracking (autocorrelation), captures lowest/highest comfortable notes, persists to IndexedDB (DB v2)
+- Transposition: vocal-range-aware shift suggestion, ±6 semitone stepper, real-time pitch-shifted preview via Tone.js PitchShift (ADR-007 — first runtime dependency beyond React)
+- Piano melody guide: per-beat median melody rendered offline to a downloadable WAV (plain OfflineAudioContext, no sampler dependency)
+- Arrangements: save transposed versions (song, shift, new key, BPM) and play them back from My Arrangements
+- All five home destinations are now real screens — no placeholders remain
+- Analysis results are labeled as estimates in the UI (ADR-008)
+- **Needs real-device verification:** mic pitch tracking, analysis accuracy on real songs, pitch-shift quality on phone speakers
+- **Next up:** v0.2 — vocal separation and melody extraction (ML-based; will require an ONNX-runtime or similar ADR)
 
 ### 2026-11-30 — Milestone 0.1b: song upload, storage, playback
 
@@ -24,8 +38,6 @@
 - `useSongs` hook bridges storage and UI; features never touch IndexedDB directly
 - Add Song screen: device file picker (audio types validated, 50 MB cap), editable title, save to library
 - My Songs screen: list with duration/size, play/pause (one song at a time), delete with confirm
-- **Verified working:** build passes; requires real-device test of playback + persistence
-- **Next up:** Milestone 0.1c — key/BPM detection, chord identification, vocal range capture, transposition, piano melody guide
 
 ### 2026-11-30 — Foundation commit
 

@@ -3,11 +3,23 @@
 > Every significant architectural decision, recorded as we make it, with the reasoning.
 > Newest entries at the top. Never delete entries — supersede them.
 
+## ADR-008 — Heuristic, browser-native analysis (and honest labeling)
+
+**Date:** 2026-11-30
+**Decision:** Key, BPM, and chord detection use classic heuristic DSP (chroma + Krumhansl-Schmuckler profiles, spectral-flux autocorrelation, triad templates) implemented in-house, running in a Web Worker. Results are presented to users as *estimates*.
+**Reasoning:** No server, no cost, no uploads — analysis happens on-device. These methods are reliable on clear recordings and approximate on dense mixes. ML-based source separation/chord models (e.g., ONNX runtime) are a possible v0.2+ decision, not a v0.1 need. We label results honestly rather than overpromise.
+
+## ADR-007 — Tone.js for pitch-shifted playback
+
+**Date:** 2026-11-30
+**Decision:** Add Tone.js (`tone` package) as our first runtime dependency beyond React, used for real-time pitch-shifted playback (Tone.PitchShift).
+**Reasoning:** Pre-approved in ADR-005 for playback/pitch work. Building a phase-vocoder pitch shifter in-house is a project of its own; Tone's granular PitchShift is good within ±6 semitones, which matches our UI limit. Melody guide rendering uses plain OfflineAudioContext instead of Tone's sampler to keep the guide dependency-light.
+
 ## ADR-006 — Raw IndexedDB, no wrapper library
 
 **Date:** 2026-11-30
 **Decision:** Use a small hand-written promise wrapper around the IndexedDB API instead of a library like Dexie or idb.
-**Reasoning:** Consistent with ADR-005 (minimal dependencies). Our storage needs are simple CRUD on one object store. If queries or migrations get complex, adopting a wrapper becomes a new ADR.
+**Reasoning:** Consistent with ADR-005 (minimal dependencies). Our storage needs are simple CRUD on a few object stores. If queries or migrations get complex, adopting a wrapper becomes a new ADR.
 
 ## ADR-005 — Minimal dependencies
 
