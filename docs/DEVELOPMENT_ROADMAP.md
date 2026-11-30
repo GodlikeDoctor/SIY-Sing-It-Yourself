@@ -17,20 +17,35 @@
 
 **🎉 v0.1 — The Personal Music Assistant is feature-complete and field-tested.**
 
+## Known Issues / Future Ideas
+
+- **Melody guide UX (user feedback):** the standalone piano guide is "dry" and hard to follow without context. Ideas from the user: (a) play the original song simultaneously with separate volume controls for guide vs. original, (b) lyrics display to help the singer keep their place. Candidate for v0.2 scope.
+- **Chord timeline remains chatty on EDM** even after smoothing — musically coherent (diatonic family) but visually noisy. Possible next lever: "Main chords" summary view.
+- Note: each new Codespace URL = fresh browser storage, so songs/vocal range must be re-added per codespace. (Local-first storage working as designed; a non-issue once the PWA is hosted at a stable URL.)
+
 ## Development Log
+
+### 2026-11-30 — Session 2: fix verification + full field test (fresh codespace)
+
+Fixed engine verified on device (same remix track):
+- ✅ Melody range floor tightened F#2 → A#2 (bass-band fix confirmed working)
+- ✅ Chord family still coherent and diatonic (A#m/C#/F#/G#m/D#m)
+- ✅ Transposed preview reported "way better" than the underwater −6 from session 1
+- ✅ Vocal range recorded again (B2–F#3), suggestion engine now reporting "original key" when the song fits — correct behavior
+- ✅ Home screen guided flow (1-2-3 steps) live and clear
+- ⚠️ Piano melody guide flagged as unintuitive standalone (see Known Issues)
+- **v0.1 declared a successful first milestone by its owner.**
 
 ### 2026-11-30 — Field test results + octave-alternative hint
 
 Full pipeline field-tested on device (EDM/dubstep remix, vocal range saved):
 - ✅ Key A#m, BPM 74, diatonic chord family (A#m/C#/F#/G#m/D#m) — coherent
-- ✅ Transposition suggestion appeared (−6 → Em, math verified correct) and **fit the user's voice comfortably** ("made me feel so relaxed")
+- ✅ Transposition suggestion appeared (−6 → Em, math verified correct) and fit the user's voice comfortably
 - ✅ Vocal range mic tracking reported accurate
 - ✅ Transposed preview, piano guide (4:32 WAV), and arrangement save all worked
 - ⚠️ −6 preview sounded "a little underwater" — expected at the edge of granular pitch shifting
 
 Fix shipped: when the suggested shift is ±5 or more, the UI now offers the octave-equivalent alternative (e.g. +6 instead of −6 — same key, often cleaner preview) with a one-tap button. `octaveAlternative()` added to musicTheory utils.
-
-Note: the field test ran on the pre-fix analysis worker, so the chord-smoothing and bass-band fixes still await on-device verification.
 
 ### 2026-11-30 — QOL: guided first-run flow
 
