@@ -6,7 +6,13 @@ import { getVocalRange } from '../../storage/vocalRangeStore';
 import { generateArrangementId, saveArrangement } from '../../storage/arrangementStore';
 import { TransposedPlayer } from '../../audio-engine/playback/TransposedPlayer';
 import { renderMelodyGuide } from '../../audio-engine/processing/melodyGuide';
-import { formatShift, midiToNoteName, suggestTransposition, transposeKeyName } from '../../utils/musicTheory';
+import {
+  formatShift,
+  midiToNoteName,
+  octaveAlternative,
+  suggestTransposition,
+  transposeKeyName,
+} from '../../utils/musicTheory';
 import type { AnalysisResponse } from '../../workers/analysis.worker';
 
 interface AnalyzeScreenProps {
@@ -230,6 +236,7 @@ export default function AnalyzeScreen({ onBack, onSetVocalRange }: AnalyzeScreen
 
   const result = analysis.status === 'done' ? analysis.result : null;
   const transposedKey = result ? transposeKeyName(result.keyName, shift) : null;
+  const octaveAlt = suggestedShift !== null ? octaveAlternative(suggestedShift) : null;
 
   return (
     <div className="screen">
@@ -341,6 +348,16 @@ export default function AnalyzeScreen({ onBack, onSetVocalRange }: AnalyzeScreen
               {suggestedShift !== null && (
                 <p className="placeholder-description">
                   Based on your vocal range, we suggest {formatShift(suggestedShift)}.
+                </p>
+              )}
+              {octaveAlt !== null && (
+                <p className="tip-text">
+                  💡 Big shifts can sound warbly in preview. {formatShift(octaveAlt)} puts you in the
+                  same key ({result ? transposeKeyName(result.keyName, suggestedShift ?? 0) : ''}) from
+                  the other direction —{' '}
+                  <button className="tip-button" onClick={() => handleShiftChange(octaveAlt)}>
+                    try {formatShift(octaveAlt)}
+                  </button>
                 </p>
               )}
               <div className="stepper">
