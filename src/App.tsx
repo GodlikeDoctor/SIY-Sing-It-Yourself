@@ -25,7 +25,7 @@ export default function App() {
     case 'add-song':
       return <AddSongScreen onBack={goHome} onSaved={() => setScreen('my-songs')} />;
     case 'analyze':
-      return <AnalyzeScreen onBack={goHome} />;
+      return <AnalyzeScreen onBack={goHome} onSetVocalRange={() => setScreen('vocal-range')} />;
     case 'vocal-range':
       return <VocalRangeScreen onBack={goHome} />;
     case 'arrangements':

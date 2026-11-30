@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AnalysisResult, Song } from '../../types';
+import type { AnalysisResult, Song, VocalRange } from '../../types';
 import { useSongs } from '../../hooks/useSongs';
 import { getSongAudio } from '../../storage/songStore';
 import { getVocalRange } from '../../storage/vocalRangeStore';
@@ -11,6 +11,7 @@ import type { AnalysisResponse } from '../../workers/analysis.worker';
 
 interface AnalyzeScreenProps {
   onBack: () => void;
+  onSetVocalRange: () => void;
 }
 
 type AnalysisState =
@@ -58,11 +59,12 @@ function formatTime(seconds: number): string {
  * Key/BPM/chord detection (in a Web Worker), vocal-range-aware transposition,
  * transposed preview playback, piano melody guide, and saving arrangements.
  */
-export default function AnalyzeScreen({ onBack }: AnalyzeScreenProps) {
+export default function AnalyzeScreen({ onBack, onSetVocalRange }: AnalyzeScreenProps) {
   const { songs, loading: songsLoading } = useSongs();
 
   const [selectedSongId, setSelectedSongId] = useState<string>('');
   const [analysis, setAnalysis] = useState<AnalysisState>({ status: 'idle' });
+  const [vocalRange, setVocalRange] = useState<VocalRange | null>(null);
   const [shift, setShift] = useState(0);
   const [suggestedShift, setSuggestedShift] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -73,6 +75,11 @@ export default function AnalyzeScreen({ onBack }: AnalyzeScreenProps) {
 
   const workerRef = useRef<Worker | null>(null);
   const playerRef = useRef<TransposedPlayer | null>(null);
+
+  // Load the saved vocal range so the banner/suggestion state is correct on entry.
+  useEffect(() => {
+    void getVocalRange().then(setVocalRange);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -138,6 +145,7 @@ export default function AnalyzeScreen({ onBack }: AnalyzeScreenProps) {
 
       // Suggest a transposition if the user has a saved vocal range.
       const vocal = await getVocalRange();
+      setVocalRange(vocal);
       if (vocal && result.melodyRange) {
         const suggestion = suggestTransposition(result.melodyRange, {
           low: vocal.low,
@@ -233,6 +241,22 @@ export default function AnalyzeScreen({ onBack }: AnalyzeScreenProps) {
       <p className="placeholder-description">
         Key, BPM, and chords are estimates from heuristic analysis — trust your ears first.
       </p>
+
+      {vocalRange === null ? (
+        <div className="notice-card">
+          <p>
+            🎤 No vocal range saved yet. SIY can still analyze, but it can't suggest your best key
+            without knowing your voice.
+          </p>
+          <button className="notice-button" onClick={onSetVocalRange}>
+            Set up my vocal range
+          </button>
+        </div>
+      ) : (
+        <p className="vocal-range-pill">
+          Your range: {midiToNoteName(vocalRange.low)}–{midiToNoteName(vocalRange.high)}
+        </p>
+      )}
 
       {songsLoading ? (
         <p className="placeholder-description">Loading…</p>
