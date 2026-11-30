@@ -1,0 +1,120 @@
+/* SIY global styles — mobile-first. Every screen must work at 360px width. */
+
+:root {
+  --bg: #0f0d1a;
+  --surface: #1c1930;
+  --surface-hover: #262140;
+  --text: #f4f2ff;
+  --text-muted: #a49fc4;
+  --accent: #8b7cf6;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+.screen {
+  min-height: 100dvh;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- Home screen --- */
+
+.home-header {
+  padding: 32px 4px 24px;
+}
+
+.home-title {
+  font-size: 2.5rem;
+  letter-spacing: 0.12em;
+}
+
+.home-tagline {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.home-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.nav-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 64px;
+  padding: 16px 20px;
+  border: none;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.nav-card:active {
+  background: var(--surface-hover);
+}
+
+@media (hover: hover) {
+  .nav-card:hover {
+    background: var(--surface-hover);
+  }
+}
+
+.nav-card-icon {
+  font-size: 1.4rem;
+}
+
+.home-footer {
+  padding-top: 24px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+/* --- Placeholder screen --- */
+
+.back-button {
+  align-self: flex-start;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.placeholder-title {
+  margin-top: 24px;
+  font-size: 1.6rem;
+}
+
+.placeholder-description {
+  margin-top: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
