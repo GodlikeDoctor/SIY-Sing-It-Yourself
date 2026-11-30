@@ -19,6 +19,13 @@
 
 ## Development Log
 
+### 2026-11-30 — QOL: guided first-run flow
+
+User feedback from first session: skipped the Vocal Range step (5am, household asleep) and there was no in-app indication that the transposition suggestion depended on it.
+- Home screen now presents the suggested flow: (1) Add a Song → (2) My Vocal Range → (3) Analyze a Song, with My Songs / My Arrangements as libraries below a divider
+- Analyze screen shows a setup banner with a direct button when no vocal range is saved; shows the saved range as a pill when one exists
+- **Still open:** re-test chord smoothing on device; vocal range mic test pending (needs a waking household)
+
 ### 2026-11-30 — 0.1c fix pass: chord smoothing + melody band (first real-device test)
 
 First real-device test (Android phone, Codespaces, remix track):
@@ -29,7 +36,6 @@ First real-device test (Android phone, Codespaces, remix track):
 Fixes:
 - Chord detection now uses ~1.5s windows, requires a confidence margin plus two consecutive wins before accepting a change, and snaps changes to the nearest beat
 - Melody tracking band narrowed from 80–1000 Hz to 120–800 Hz (vocal register, out of bass territory)
-- **Open question:** no transposition suggestion appeared during the test — verify whether vocal range was saved; if it was and still no suggestion, that's a bug to chase
 
 ### 2026-11-30 — Milestone 0.1c: analysis, vocal range, transposition
 

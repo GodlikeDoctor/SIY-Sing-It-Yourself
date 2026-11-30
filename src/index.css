@@ -95,8 +95,27 @@ body {
   }
 }
 
+.nav-card-step {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #0f0d1a;
+  font-size: 0.85rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .nav-card-icon {
   font-size: 1.4rem;
+}
+
+.nav-divider {
+  margin: 8px 4px;
+  border-top: 1px solid var(--surface-hover);
 }
 
 .home-footer {
@@ -175,6 +194,40 @@ body {
   margin-top: 16px;
   color: var(--danger);
   line-height: 1.4;
+}
+
+.notice-card {
+  margin-top: 20px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.notice-button {
+  margin-top: 12px;
+  width: 100%;
+  min-height: 48px;
+  border: none;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #0f0d1a;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vocal-range-pill {
+  margin-top: 16px;
+  align-self: flex-start;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--surface-hover);
+  color: var(--text-muted);
+  font-size: 0.85rem;
 }
 
 /* --- Add Song --- */
@@ -293,6 +346,9 @@ body {
 
 .progress-wrap {
   margin-top: 24px;
+  background: var(--surface);
+  border-radius: 8px;
+  padding-top: 0;
 }
 
 .progress-wrap .progress-bar {
@@ -300,12 +356,6 @@ body {
   border-radius: 4px;
   background: var(--accent);
   transition: width 200ms ease;
-}
-
-.progress-wrap {
-  background: var(--surface);
-  border-radius: 8px;
-  padding-top: 0;
 }
 
 .result-cards {
