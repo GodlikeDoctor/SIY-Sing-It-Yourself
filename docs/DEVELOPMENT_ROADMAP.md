@@ -8,23 +8,35 @@
 |---|---|---|
 | 0.1a | Home screen navigation shell | ✅ Done |
 | 0.1b | Song upload, storage, playback | ✅ Done |
-| 0.1c | Key/BPM/chord analysis, vocal range, transposition, arrangements | ✅ Done (fix pass applied) |
+| 0.1c | Key/BPM/chord analysis, vocal range, transposition, arrangements | ✅ Done (field-tested) |
 | 0.2 | Vocal separation and melody extraction | ⬜ Next |
 | 0.3 | Harmony generation | ⬜ Future |
 | 0.4 | Individual vocal parts and practice tracks | ⬜ Future |
 | 0.5 | Multiple singers and assigned parts | ⬜ Future |
 | 0.6 | Remote choir functionality | ⬜ Future |
 
-**🎉 v0.1 — The Personal Music Assistant is feature-complete.**
+**🎉 v0.1 — The Personal Music Assistant is feature-complete and field-tested.**
 
 ## Development Log
+
+### 2026-11-30 — Field test results + octave-alternative hint
+
+Full pipeline field-tested on device (EDM/dubstep remix, vocal range saved):
+- ✅ Key A#m, BPM 74, diatonic chord family (A#m/C#/F#/G#m/D#m) — coherent
+- ✅ Transposition suggestion appeared (−6 → Em, math verified correct) and **fit the user's voice comfortably** ("made me feel so relaxed")
+- ✅ Vocal range mic tracking reported accurate
+- ✅ Transposed preview, piano guide (4:32 WAV), and arrangement save all worked
+- ⚠️ −6 preview sounded "a little underwater" — expected at the edge of granular pitch shifting
+
+Fix shipped: when the suggested shift is ±5 or more, the UI now offers the octave-equivalent alternative (e.g. +6 instead of −6 — same key, often cleaner preview) with a one-tap button. `octaveAlternative()` added to musicTheory utils.
+
+Note: the field test ran on the pre-fix analysis worker, so the chord-smoothing and bass-band fixes still await on-device verification.
 
 ### 2026-11-30 — QOL: guided first-run flow
 
 User feedback from first session: skipped the Vocal Range step (5am, household asleep) and there was no in-app indication that the transposition suggestion depended on it.
 - Home screen now presents the suggested flow: (1) Add a Song → (2) My Vocal Range → (3) Analyze a Song, with My Songs / My Arrangements as libraries below a divider
 - Analyze screen shows a setup banner with a direct button when no vocal range is saved; shows the saved range as a pill when one exists
-- **Still open:** re-test chord smoothing on device; vocal range mic test pending (needs a waking household)
 
 ### 2026-11-30 — 0.1c fix pass: chord smoothing + melody band (first real-device test)
 

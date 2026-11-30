@@ -230,6 +230,24 @@ body {
   font-size: 0.85rem;
 }
 
+.tip-text {
+  margin-top: 12px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.tip-button {
+  border: none;
+  background: none;
+  color: var(--accent-strong);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+
 /* --- Add Song --- */
 
 .file-pick-button {
