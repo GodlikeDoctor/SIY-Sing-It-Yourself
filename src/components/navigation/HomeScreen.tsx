@@ -4,11 +4,19 @@ interface HomeScreenProps {
   onNavigate: (screen: ScreenId) => void;
 }
 
-const NAV_ITEMS: Array<{ id: Exclude<ScreenId, 'home'>; label: string; icon: string }> = [
+/**
+ * Nav items follow the suggested first-run flow:
+ * 1. Add a song  2. Set your vocal range  3. Analyze & transpose
+ * My Songs and My Arrangements are libraries, not flow steps.
+ */
+const FLOW_ITEMS: Array<{ id: Exclude<ScreenId, 'home'>; label: string; icon: string; step: number }> = [
+  { id: 'add-song', label: 'Add a Song', icon: '➕', step: 1 },
+  { id: 'vocal-range', label: 'My Vocal Range', icon: '🎤', step: 2 },
+  { id: 'analyze', label: 'Analyze a Song', icon: '🔍', step: 3 },
+];
+
+const LIBRARY_ITEMS: Array<{ id: Exclude<ScreenId, 'home'>; label: string; icon: string }> = [
   { id: 'my-songs', label: 'My Songs', icon: '🎵' },
-  { id: 'add-song', label: 'Add a Song', icon: '➕' },
-  { id: 'analyze', label: 'Analyze a Song', icon: '🔍' },
-  { id: 'vocal-range', label: 'My Vocal Range', icon: '🎤' },
   { id: 'arrangements', label: 'My Arrangements', icon: '🎼' },
 ];
 
@@ -25,7 +33,21 @@ export default function HomeScreen({ onNavigate }: HomeScreenProps) {
       </header>
 
       <nav className="home-nav" aria-label="Main navigation">
-        {NAV_ITEMS.map((item) => (
+        {FLOW_ITEMS.map((item) => (
+          <button
+            key={item.id}
+            className="nav-card"
+            onClick={() => onNavigate(item.id)}
+          >
+            <span className="nav-card-step" aria-hidden="true">{item.step}</span>
+            <span className="nav-card-icon" aria-hidden="true">{item.icon}</span>
+            <span className="nav-card-label">{item.label}</span>
+          </button>
+        ))}
+
+        <div className="nav-divider" role="separator" aria-hidden="true" />
+
+        {LIBRARY_ITEMS.map((item) => (
           <button
             key={item.id}
             className="nav-card"
