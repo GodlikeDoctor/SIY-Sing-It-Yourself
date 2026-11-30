@@ -60,6 +60,18 @@ function scoreShift(shift: number, melody: Range, vocal: Range): number {
   return penalty;
 }
 
+/**
+ * The octave-equivalent shift: -6 down and +6 up land on the same key.
+ * Useful when the suggested shift is large and pitch-shift audio quality
+ * degrades — the other direction often sounds cleaner (user feedback,
+ * first field test: -6 sounded "underwater").
+ * Returns null for small shifts where no alternative is needed.
+ */
+export function octaveAlternative(shift: number): number | null {
+  if (Math.abs(shift) < 5) return null;
+  return shift > 0 ? shift - 12 : shift + 12;
+}
+
 /** Human-readable semitone shift: "+3", "-2", "original key". */
 export function formatShift(semitones: number): string {
   if (semitones === 0) return 'original key';
