@@ -3,13 +3,19 @@
  *
  * Deliberately written against the raw IndexedDB API: no wrapper library
  * until a concrete need exists (see docs/DECISIONS.md, ADR-005/ADR-006).
+ *
+ * Version history:
+ *  v1 — songs store (Milestone 0.1b)
+ *  v2 — vocalProfile + arrangements stores (Milestone 0.1c)
  */
 
 const DB_NAME = 'siy';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 export const STORES = {
   songs: 'songs',
+  vocalProfile: 'vocalProfile',
+  arrangements: 'arrangements',
 } as const;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -23,6 +29,12 @@ export function getDb(): Promise<IDBDatabase> {
         const db = request.result;
         if (!db.objectStoreNames.contains(STORES.songs)) {
           db.createObjectStore(STORES.songs, { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains(STORES.vocalProfile)) {
+          db.createObjectStore(STORES.vocalProfile, { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains(STORES.arrangements)) {
+          db.createObjectStore(STORES.arrangements, { keyPath: 'id' });
         }
       };
 
