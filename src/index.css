@@ -7,6 +7,8 @@
   --text: #f4f2ff;
   --text-muted: #a49fc4;
   --accent: #8b7cf6;
+  --accent-strong: #a493ff;
+  --danger: #e06c7a;
 }
 
 * {
@@ -29,6 +31,15 @@ body {
   padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 /* --- Home screen --- */
@@ -95,7 +106,7 @@ body {
   font-size: 0.8rem;
 }
 
-/* --- Placeholder screen --- */
+/* --- Shared UI --- */
 
 .back-button {
   align-self: flex-start;
@@ -117,4 +128,139 @@ body {
   margin-top: 12px;
   color: var(--text-muted);
   line-height: 1.5;
+}
+
+.primary-button {
+  margin-top: 20px;
+  width: 100%;
+  min-height: 56px;
+  border: none;
+  border-radius: 14px;
+  background: var(--accent);
+  color: #0f0d1a;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.error-text {
+  margin-top: 16px;
+  color: var(--danger);
+  line-height: 1.4;
+}
+
+/* --- Add Song --- */
+
+.file-pick-button {
+  margin-top: 24px;
+  width: 100%;
+  min-height: 64px;
+  padding: 16px;
+  border: 2px dashed var(--text-muted);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text);
+  font-size: 1rem;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field-label {
+  margin-top: 20px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.text-input {
+  margin-top: 8px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--surface-hover);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1rem;
+}
+
+/* --- My Songs --- */
+
+.empty-state {
+  margin-top: 32px;
+  display: flex;
+  flex-direction: column;
+}
+
+.song-list {
+  margin-top: 20px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.song-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.song-row--active {
+  outline: 1px solid var(--accent);
+}
+
+.song-play-button {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #0f0d1a;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.song-play-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.song-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.song-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.song-meta {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.song-delete-button {
+  flex-shrink: 0;
+  padding: 8px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 1.05rem;
+  cursor: pointer;
 }
