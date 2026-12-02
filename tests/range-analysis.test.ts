@@ -140,3 +140,71 @@ describe('temporal gap handling (regression)', () => {
     expect(out[5]).toBe(60);
   });
 });
+
+
+describe('vocal glides (guided-exercise shape)', () => {
+  /** A slow linear glide sampled every 50 ms for 5 s, as sung in the UI. */
+  function glide(from: number, to: number, n = 100, confidence = 0.85): PitchSample[] {
+    return Array.from({ length: n }, (_, i) => ({
+      time: i * 0.05,
+      midi: from + ((to - from) * i) / (n - 1),
+      confidence,
+    }));
+  }
+
+  it('an ascending low-register glide yields conservative boundaries inside the sung range', () => {
+    // 45 → 55 over 5 s. The median filter sees a smooth ramp (window median
+    // of a monotone run is the middle value), and the 10/90 percentiles sit
+    // ~1 semitone INSIDE the endpoints — glide boundaries must be
+    // conservative, never wider than what was actually sung.
+    const result = analyzePitchSamples(glide(45, 55));
+    expect(result.sufficient).toBe(true);
+    expect(result.low).toBeCloseTo(46, 0);
+    expect(result.high).toBeCloseTo(54, 0);
+    expect(result.low!).toBeGreaterThan(45);
+    expect(result.high!).toBeLessThan(55);
+  });
+
+  it('a descending high-register glide yields the same conservative boundaries', () => {
+    // 65 → 55: same pitch distribution, visited in reverse — the analysis
+    // must not care about direction.
+    const result = analyzePitchSamples(glide(65, 55));
+    expect(result.sufficient).toBe(true);
+    expect(result.low).toBeCloseTo(56, 0);
+    expect(result.high).toBeCloseTo(64, 0);
+  });
+
+  it('a breathy dip mid-glide becomes a gap, not a boundary or a smear', () => {
+    // Six low-confidence frames in the middle of the glide (a breath or a
+    // voice crack). They must terminate smoothing neighborhoods without
+    // pulling the two halves toward each other, and the boundaries must
+    // stay anchored at the glide ends.
+    const seq = glide(45, 55);
+    for (let i = 47; i < 53; i++) seq[i] = { ...seq[i], confidence: 0.2 };
+    const result = analyzePitchSamples(seq);
+    expect(result.sufficient).toBe(true);
+    expect(result.low).toBeCloseTo(46, 0);
+    expect(result.high).toBeCloseTo(54, 0);
+  });
+
+  it('a glide with vibrato still lands inside the sung range', () => {
+    // ±0.4 semitone wobble on top of the ramp — realistic for an untrained
+    // singer. Median filtering absorbs the wobble; boundaries stay sane.
+    const wobbly = glide(45, 55).map((s, i) => ({
+      ...s,
+      midi: s.midi! + 0.4 * Math.sin(i * 0.9),
+    }));
+    const result = analyzePitchSamples(wobbly);
+    expect(result.sufficient).toBe(true);
+    expect(result.low!).toBeGreaterThanOrEqual(45);
+    expect(result.high!).toBeLessThanOrEqual(55);
+    expect(result.high! - result.low!).toBeGreaterThan(6); // range, not one note
+  });
+
+  it('a squeak at the glide peak does not extend the high boundary', () => {
+    const seq = glide(45, 55);
+    seq[96] = { time: seq[96].time, midi: 72, confidence: 0.9 }; // one squeak
+    const result = analyzePitchSamples(seq);
+    expect(result.high).toBeCloseTo(54, 0);
+  });
+});

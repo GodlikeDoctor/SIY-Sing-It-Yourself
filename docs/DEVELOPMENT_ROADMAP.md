@@ -25,6 +25,14 @@
 
 ## Development Log
 
+### 2026-12-03 — Guided range UX: glide-based exercises (branch `feature/vocal-range-engine`, NOT merged)
+
+- Exercise instructions changed from sustaining one note to comfortable vocal glides: LOW starts low and glides up, HIGH starts high and glides down, on a sustained "Ah"/"Oo" vowel; copy explicitly forbids straining
+- Rationale: a glide samples the whole comfortable register, giving the percentile analysis a pitch distribution instead of a single point
+- 5 s per take reviewed and kept: a gentle glide across a comfortable register takes 2–4 s, leaving margin; the 10/90 percentile trim needs the extra runway at the endpoints
+- Engine unchanged — glide-shaped synthetic captures (ascending, descending, breathy dip mid-glide, vibrato wobble, peak squeak) pass through `analyzePitchSamples()` with conservative boundaries inside the sung range (5 new tests in `tests/range-analysis.test.ts`; 81/81 total)
+- Controller behavior, saved-range protections, and review-3 fixes untouched
+
 ### 2026-12-02 — v0.2 guided vocal-range UI (branch `feature/vocal-range-engine`, NOT merged)
 
 Approved UI phase, built per requirements:

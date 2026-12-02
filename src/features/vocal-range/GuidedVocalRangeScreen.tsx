@@ -24,12 +24,12 @@ interface GuidedVocalRangeScreenProps {
 const REGISTER_COPY: Record<Register, { title: string; cue: string; badge: string }> = {
   low: {
     title: 'First: your low notes',
-    cue: 'When the countdown ends, sing the lowest note that still feels easy. A steady “ah” is perfect.',
+    cue: 'When the countdown ends, start on a comfortable low pitch and gently glide upward — a slow, easy siren on “Ah” or “Oo”.',
     badge: 'LOW',
   },
   high: {
     title: 'Now: your high notes',
-    cue: 'Same idea, up high — the highest note that still feels comfortable. Never push or strain.',
+    cue: 'Start on a comfortable high pitch and gently glide downward. Same slow siren on “Ah” or “Oo” — never push or strain.',
     badge: 'HIGH',
   },
 };
@@ -93,13 +93,15 @@ export default function GuidedVocalRangeScreen({ onBack }: GuidedVocalRangeScree
       {state.phase === 'intro' && (
         <>
           <p className="placeholder-description">
-            Two quick exercises — about 20 seconds total. First your lowest comfortable note, then
-            your highest. This is how SIY picks keys that fit <em>your</em> voice.
+            Two quick exercises — about 20 seconds total. On each one you’ll sing a gentle glide
+            (a slow siren) on a comfortable vowel like “Ah” or “Oo”: first gliding up from a low
+            note, then gliding down from a high one. Glides let us hear your whole comfortable
+            range, not just one note — and that’s how SIY picks keys that fit <em>your</em> voice.
           </p>
           <ul className="guided-tips">
             <li>🤫 Find a quiet-ish spot (the TV can sing too, and it confuses us)</li>
-            <li>🎶 Hold a steady “ah” — nothing fancy</li>
-            <li>😌 Comfortable only. If it strains, it doesn’t count</li>
+            <li>🎶 Glide slowly — five seconds is plenty of time</li>
+            <li>😌 Comfortable only. Never push or strain; if it strains, it doesn’t count</li>
           </ul>
           {savedRange && (
             <p className="placeholder-description">
@@ -157,7 +159,7 @@ export default function GuidedVocalRangeScreen({ onBack }: GuidedVocalRangeScree
               {REGISTER_COPY[state.register].badge}
             </span>
             <span className="recording-dot" aria-hidden="true" />
-            <span className="recording-label">Recording — hold that note!</span>
+            <span className="recording-label">Recording — keep gliding, nice and slow!</span>
             <div className="progress-track">
               <div className="progress-fill" style={{ width: `${Math.round(state.progress * 100)}%` }} />
             </div>
