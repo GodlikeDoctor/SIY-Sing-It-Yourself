@@ -11,7 +11,7 @@ import HomeScreen from './components/navigation/HomeScreen';
 import MySongsScreen from './features/song-library/MySongsScreen';
 import AddSongScreen from './features/song-library/AddSongScreen';
 import AnalyzeScreen from './features/song-analysis/AnalyzeScreen';
-import VocalRangeScreen from './features/vocal-range/VocalRangeScreen';
+import GuidedVocalRangeScreen from './features/vocal-range/GuidedVocalRangeScreen';
 import ArrangementsScreen from './features/transposition/ArrangementsScreen';
 import type { ScreenId } from './types';
 
@@ -27,7 +27,7 @@ export default function App() {
     case 'analyze':
       return <AnalyzeScreen onBack={goHome} onSetVocalRange={() => setScreen('vocal-range')} />;
     case 'vocal-range':
-      return <VocalRangeScreen onBack={goHome} />;
+      return <GuidedVocalRangeScreen onBack={goHome} />;
     case 'arrangements':
       return <ArrangementsScreen onBack={goHome} />;
     default:
