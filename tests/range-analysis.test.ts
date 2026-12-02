@@ -124,4 +124,19 @@ describe('temporal gap handling (regression)', () => {
     expect(out[3]).toBe(60);
     expect(out[4]).toBe(60);
   });
+
+  it('a gap of one null terminates the neighborhood (no cross-phrase pull)', () => {
+    // Regression: an earlier version SKIPPED nulls and kept collecting on
+    // the far side. Here the 50 at index 2 sits one position left of a
+    // single-null gap, with a 60-phrase on the right. If the window skipped
+    // the null, it would collect [50, 50, 60, 60, 60] and report 60 — a
+    // pitch the left phrase never sang, pulled across a one-sample gap.
+    // With nulls terminating expansion the window is [50, 50, 60] → 50.
+    const out = medianFilterGapAware([50, 50, 60, null, 60, 60]);
+    expect(out[2]).toBe(50);
+    // Symmetric check from the right side of the same gap: the 60s must
+    // not be pulled down by the 50s on the left.
+    expect(out[4]).toBe(60);
+    expect(out[5]).toBe(60);
+  });
 });

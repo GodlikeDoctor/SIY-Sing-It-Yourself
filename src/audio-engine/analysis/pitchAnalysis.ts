@@ -5,8 +5,8 @@
  * robust low/high boundary estimate:
  *
  * 1. Mark samples below the confidence floor as unvoiced (CONFIDENCE_THRESHOLD).
- * 2. Median-filter the sequence GAP-AWARE: null/unvoiced samples break the
- *    smoothing window instead of being deleted, so temporally distant
+ * 2. Median-filter the sequence GAP-AWARE: null/unvoiced samples terminate
+ *    the smoothing window instead of being deleted, so temporally distant
  *    samples never become adjacent (kills single-frame octave flips without
  *    smearing separate phrases together).
  * 3. Take percentiles, not extremes — one grunt or squeak must not move
@@ -63,8 +63,12 @@ function percentile(sorted: number[], p: number): number {
  * Deleting them would make samples that are seconds apart suddenly adjacent,
  * and the window would smooth across phrase boundaries — e.g. the tail of a
  * low phrase and the head of a high phrase would pull each other toward a
- * pitch nobody sang. Instead, nulls hold their position: they break the
- * window (never included) and receive no smoothed value themselves.
+ * pitch nobody sang. Instead, nulls hold their position: window expansion
+ * STOPS at the first null in each direction (nulls genuinely terminate the
+ * smoothing neighborhood — they are never skipped over), and nulls receive
+ * no smoothed value themselves. Samples on opposite sides of a gap can
+ * therefore never influence each other's median, no matter how short the
+ * gap is.
  */
 export function medianFilterGapAware(
   values: Array<number | null>,
@@ -73,11 +77,18 @@ export function medianFilterGapAware(
   const half = Math.floor(windowSize / 2);
   return values.map((v, i) => {
     if (v === null) return null;
-    const window: number[] = [];
-    for (let j = i - half; j <= i + half; j++) {
-      if (j < 0 || j >= values.length) continue;
+    const window: number[] = [v];
+    // Expand left, stopping at the nearest null (or the sequence edge).
+    for (let j = i - 1; j >= Math.max(0, i - half); j--) {
       const u = values[j];
-      if (u !== null) window.push(u);
+      if (u === null) break;
+      window.push(u);
+    }
+    // Expand right, stopping at the nearest null (or the sequence edge).
+    for (let j = i + 1; j <= Math.min(values.length - 1, i + half); j++) {
+      const u = values[j];
+      if (u === null) break;
+      window.push(u);
     }
     window.sort((a, b) => a - b);
     return window[Math.floor(window.length / 2)];

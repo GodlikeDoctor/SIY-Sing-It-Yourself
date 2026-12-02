@@ -25,6 +25,10 @@
 
 ## Development Log
 
+### 2026-12-02 — Final review correction: nulls terminate the smoothing window (branch `feature/vocal-range-engine`, NOT merged)
+
+Second review caught that `medianFilterGapAware()` *skipped* nulls while collecting window values, so a short gap (even one sample) could still let two phrases influence each other's median — the docs said "break the window" but the code kept collecting on the far side. Corrected: window expansion now STOPS at the first null in each direction. New regression test demonstrates a one-null gap cannot pull a sample across phrases (would have failed on the skip-version). **59/59 tests passing**, production build clean. Engine phase ready for integration review.
+
 ### 2026-12-02 — v0.2 review corrections: gap-aware smoothing + expanded test corpus (branch `feature/vocal-range-engine`, NOT merged)
 
 Two review items addressed; no UI changes, no merge.
