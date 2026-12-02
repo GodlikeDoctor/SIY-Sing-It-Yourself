@@ -121,42 +121,115 @@ export function midiToFrequency(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
+/* ------------------------------------------------------------------ */
+/* Pitch detection v2 (v0.2 engine work, branch feature/vocal-range-engine)
+/* ------------------------------------------------------------------ */
+
+export interface PitchDetection {
+  frequency: number;
+  midi: number;
+  /** Normalized autocorrelation strength of the chosen peak, 0..1. */
+  confidence: number;
+}
+
+const MIN_FREQ_HZ = 60;
+const MAX_FREQ_HZ = 1000;
+const RMS_GATE = 0.01;
+/** Peaks below this normalized correlation are not considered pitched at all. */
+const MIN_PEAK_CORRELATION = 0.4;
 /**
- * Autocorrelation-based pitch detection on a time-domain buffer.
- * Returns frequency in Hz, or null when the signal is silent or unpitched.
+ * Octave handling: among all peaks within this fraction of the strongest
+ * peak, choose the LOWEST frequency (longest lag). Rationale: for periodic
+ * signals, the true fundamental's subharmonics also produce strong
+ * autocorrelation peaks, and naive "highest peak wins" locks onto the
+ * octave above when harmonics outweigh the fundamental. Validated against
+ * harmonic-rich synthetic signals in tests/pitch-detection.test.ts.
+ * Known limitation: if the fundamental is genuinely absent (missing
+ * fundamental illusion), the perceived pitch may be an octave above what
+ * we report — acceptable for range-finding, documented in ADR-010.
  */
-export function detectPitchAutocorrelation(buffer: Float32Array, sampleRate: number): number | null {
-  // Silence gate
+const OCTAVE_TOLERANCE = 0.9;
+
+/**
+ * Autocorrelation pitch detection with confidence scoring and octave-error
+ * correction. Pure TypeScript; unit-tested against synthetic signals.
+ *
+ * Returns null for silence or unpitched input. Callers should additionally
+ * threshold on `confidence` (see CONFIDENCE_THRESHOLD in pitchAnalysis.ts).
+ */
+export function detectPitchDetailed(buffer: Float32Array, sampleRate: number): PitchDetection | null {
+  const n = buffer.length;
+
   let rms = 0;
-  for (let i = 0; i < buffer.length; i++) rms += buffer[i] * buffer[i];
-  rms = Math.sqrt(rms / buffer.length);
-  if (rms < 0.01) return null;
+  for (let i = 0; i < n; i++) rms += buffer[i] * buffer[i];
+  rms = Math.sqrt(rms / n);
+  if (rms < RMS_GATE) return null;
 
-  const minLag = Math.floor(sampleRate / 1000); // 1000 Hz ceiling
-  const maxLag = Math.min(Math.floor(sampleRate / 60), buffer.length - 1); // 60 Hz floor
+  // Prefix sums of energy so per-lag normalization is O(1).
+  const energy = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) energy[i + 1] = energy[i] + buffer[i] * buffer[i];
 
-  let bestLag = -1;
-  let bestCorr = 0;
-  let prevCorr = 1;
-  let foundRising = false;
+  const minLag = Math.max(2, Math.floor(sampleRate / MAX_FREQ_HZ));
+  const maxLag = Math.min(Math.floor(sampleRate / MIN_FREQ_HZ), n - 2);
+  if (maxLag <= minLag) return null;
 
+  const corr = new Float32Array(maxLag + 1);
   for (let lag = minLag; lag <= maxLag; lag++) {
-    let corr = 0;
-    let norm = 0;
-    for (let i = 0; i + lag < buffer.length; i++) {
-      corr += buffer[i] * buffer[i + lag];
-      norm += buffer[i] * buffer[i];
-    }
-    const c = norm > 0 ? corr / norm : 0;
-    if (c > prevCorr) foundRising = true;
-    // Accept the first strong peak after the initial descent.
-    if (foundRising && c > 0.6 && c > bestCorr) {
-      bestCorr = c;
-      bestLag = lag;
-    }
-    prevCorr = c;
+    let c = 0;
+    const count = n - lag;
+    for (let i = 0; i < count; i++) c += buffer[i] * buffer[i + lag];
+    const e0 = energy[count] - energy[0];
+    const eLag = energy[n] - energy[lag];
+    const norm = Math.sqrt(e0 * eLag);
+    corr[lag] = norm > 0 ? c / norm : 0;
   }
 
-  if (bestLag < 0) return null;
-  return sampleRate / bestLag;
+  // Collect local maxima above the pitched-ness floor.
+  let bestCorr = 0;
+  const peaks: number[] = [];
+  for (let lag = minLag + 1; lag < maxLag; lag++) {
+    if (corr[lag] > corr[lag - 1] && corr[lag] >= corr[lag + 1] && corr[lag] > MIN_PEAK_CORRELATION) {
+      peaks.push(lag);
+      if (corr[lag] > bestCorr) bestCorr = corr[lag];
+    }
+  }
+  if (peaks.length === 0) return null;
+
+  // Octave correction: among peaks comparable to the strongest, take the
+  // longest lag (lowest frequency). See OCTAVE_TOLERANCE note above.
+  let chosenLag = peaks[0];
+  for (const lag of peaks) {
+    if (corr[lag] >= bestCorr * OCTAVE_TOLERANCE && lag > chosenLag) {
+      chosenLag = lag;
+    }
+  }
+
+  // Parabolic interpolation for sub-sample lag accuracy.
+  let refinedLag = chosenLag;
+  const y0 = corr[chosenLag - 1];
+  const y1 = corr[chosenLag];
+  const y2 = corr[chosenLag + 1];
+  const denom = y0 - 2 * y1 + y2;
+  if (Math.abs(denom) > 1e-9) {
+    const delta = (0.5 * (y0 - y2)) / denom;
+    refinedLag = chosenLag + Math.max(-0.5, Math.min(0.5, delta));
+  }
+
+  const frequency = sampleRate / refinedLag;
+  return {
+    frequency,
+    midi: frequencyToMidi(frequency),
+    confidence: corr[chosenLag],
+  };
+}
+
+/**
+ * Legacy single-value API, preserved for existing callers
+ * (PitchTracker.getCurrentMidi). Now backed by detectPitchDetailed;
+ * returns null below the v1 confidence behavior's equivalent floor.
+ */
+export function detectPitchAutocorrelation(buffer: Float32Array, sampleRate: number): number | null {
+  const detection = detectPitchDetailed(buffer, sampleRate);
+  if (detection === null || detection.confidence < 0.6) return null;
+  return detection.frequency;
 }
