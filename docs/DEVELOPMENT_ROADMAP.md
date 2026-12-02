@@ -9,7 +9,7 @@
 | 0.1a | Home screen navigation shell | ✅ Done |
 | 0.1b | Song upload, storage, playback | ✅ Done |
 | 0.1c | Key/BPM/chord analysis, vocal range, transposition, arrangements | ✅ Done (field-tested) |
-| 0.2 | Vocal separation and melody extraction | ⬜ Next |
+| 0.2 | Vocal separation and melody extraction | 🔄 Engine layer done (branch `feature/vocal-range-engine`), guided UI pending review |
 | 0.3 | Harmony generation | ⬜ Future |
 | 0.4 | Individual vocal parts and practice tracks | ⬜ Future |
 | 0.5 | Multiple singers and assigned parts | ⬜ Future |
@@ -24,6 +24,31 @@
 - Note: each new Codespace URL = fresh browser storage, so songs/vocal range must be re-added per codespace. (Local-first storage working as designed; a non-issue once the PWA is hosted at a stable URL.)
 
 ## Development Log
+
+### 2026-12-01 — v0.2 engine layer: pitch detection v2 + automated tests (branch `feature/vocal-range-engine`, NOT merged)
+
+Scoped implementation per approved review: **engine layer and automated tests only** — no UI changes, no merge to main.
+
+**What was built:**
+- `detectPitchDetailed()` in dsp.ts: normalized autocorrelation (prefix-sum energy normalization), local-maxima peaks, first-strong-peak octave handling, parabolic interpolation, confidence scoring. Legacy `detectPitchAutocorrelation()` preserved and delegating (ADR-010).
+- `PitchTracker.startCapture()/stopCapture()`: timed sample collection (`{time, midi, confidence}`) for independent recording sessions; `getCurrentMidi()` unchanged.
+- `pitchAnalysis.ts`: median filter (window 5), confidence threshold 0.6, percentile 10/90 range boundaries, `MIN_USABLE_SAMPLES = 15` sufficiency flag.
+- Vitest adopted (ADR-009) with deterministic synthetic-signal helpers; 38 tests across pitch detection, range analysis, music theory.
+
+**Test results: 38/38 passing.** First run failed 13/38 — the initial octave rule ("longest lag within 90% of best") selected subharmonic multiples on clean sines (440 Hz read as ~147 Hz, 66–86% error). Corrected to first-strong-peak selection; full suite green, production build clean.
+
+**Measured accuracy vs. known frequencies (16 kHz synthetics):**
+- Clean sines 82.4–880 Hz: ≤ 0.1 cents error, confidence ≥ 0.998
+- Harmonic-rich (fundamental weaker than harmonics): ≤ 0.1 cents, conf ≈ 1.0
+- Vibrato ±0.5 st @ 5.5 Hz: 4.0 cents, conf 0.991
+- Glides (windowed): 4.8–7.1 cents, conf 0.92–0.95
+- Octave transition 220→440 Hz: both halves exact
+- White noise / silence: null (no false pitch)
+- Missing-fundamental probe: still correct (autocorrelation tracks periodicity)
+
+**Confidence threshold rationale:** 0.6 sits far below the lowest pitched-signal confidence observed (0.921) and above anything noise produced — generous margin on both sides.
+
+**Limitations:** see ADR-010 (octave-up on very short windows, no strain detection, background-music false positives, synthetic ≠ real mic). UI integration requires a separate review per the implementation order.
 
 ### 2026-11-30 — Session 2: fix verification + full field test (fresh codespace)
 

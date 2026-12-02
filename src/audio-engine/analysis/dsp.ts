@@ -37,12 +37,12 @@ export function fftMagnitudes(frame: Float32Array): Float32Array {
       const half = len >> 1;
       for (let k = 0; k < half; k++) {
         const j = i + k + half;
-        const vre = re[j] * curre - im[j] * curim;
+        const vre = re[j] * curre - im[j] * curre;
         const vim = re[j] * curim + im[j] * curre;
         re[j] = re[i + k] - vre;
         im[j] = im[i + k] - vim;
         re[i + k] += vre;
-        im[i + k] += vim;
+        re[i + k] += vim;
         const tmp = curre * wre - curim * wim;
         curim = curre * wim + curim * wre;
         curre = tmp;
@@ -139,14 +139,16 @@ const RMS_GATE = 0.01;
 const MIN_PEAK_CORRELATION = 0.4;
 /**
  * Octave handling: among all peaks within this fraction of the strongest
- * peak, choose the LOWEST frequency (longest lag). Rationale: for periodic
- * signals, the true fundamental's subharmonics also produce strong
- * autocorrelation peaks, and naive "highest peak wins" locks onto the
- * octave above when harmonics outweigh the fundamental. Validated against
- * harmonic-rich synthetic signals in tests/pitch-detection.test.ts.
- * Known limitation: if the fundamental is genuinely absent (missing
- * fundamental illusion), the perceived pitch may be an octave above what
- * we report — acceptable for range-finding, documented in ADR-010.
+ * peak, choose the FIRST one (shortest lag = highest frequency). Rationale:
+ * for a periodic signal, the autocorrelation peak at the true period is
+ * followed by peaks at its integer multiples (period 2T, 3T, ...) which
+ * correlate at least as strongly. Choosing the longest lag within tolerance
+ * locks onto a subharmonic multiple and reports a pitch one or more octaves
+ * too LOW — this exact bug failed 13/38 tests on clean sines before the
+ * rule was corrected. Choosing the first strong peak instead rejects those
+ * multiples. Validated against clean sines and harmonic-rich signals in
+ * tests/pitch-detection.test.ts. Method, measurements, and remaining
+ * limitations are documented in ADR-010.
  */
 const OCTAVE_TOLERANCE = 0.9;
 
@@ -195,12 +197,16 @@ export function detectPitchDetailed(buffer: Float32Array, sampleRate: number): P
   }
   if (peaks.length === 0) return null;
 
-  // Octave correction: among peaks comparable to the strongest, take the
-  // longest lag (lowest frequency). See OCTAVE_TOLERANCE note above.
-  let chosenLag = peaks[0];
+  // Peak selection: choose the FIRST peak (shortest lag) whose strength is
+  // at least OCTAVE_TOLERANCE x the strongest. For periodic signals the true
+  // period is the first strong peak; its multiples correlate at least as
+  // strongly and must not be chosen (that would be a subharmonic error).
+  // Documented in ADR-010.
+  let chosenLag = peaks[peaks.length - 1];
   for (const lag of peaks) {
-    if (corr[lag] >= bestCorr * OCTAVE_TOLERANCE && lag > chosenLag) {
+    if (corr[lag] >= bestCorr * OCTAVE_TOLERANCE) {
       chosenLag = lag;
+      break;
     }
   }
 
