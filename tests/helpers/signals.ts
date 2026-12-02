@@ -18,16 +18,25 @@ export function sine(freq: number, seconds = 0.4, sr = SAMPLE_RATE): Float32Arra
 /**
  * Harmonic-rich periodic signal (voice-like).
  * weights[0] = fundamental amplitude, weights[1] = 2nd harmonic, etc.
+ * Optional phases (radians) per partial — real voices are not phase-aligned.
  */
-export function harmonicRich(f0: number, weights: number[], seconds = 0.4, sr = SAMPLE_RATE): Float32Array {
+export function harmonicRich(
+  f0: number,
+  weights: number[],
+  seconds = 0.4,
+  sr = SAMPLE_RATE,
+  phases?: number[],
+): Float32Array {
   const n = Math.floor(seconds * sr);
   const out = new Float32Array(n);
+  const ampSum = weights.reduce((a, b) => a + b, 0) || 1;
   for (let i = 0; i < n; i++) {
     let v = 0;
     for (let h = 0; h < weights.length; h++) {
-      v += weights[h] * Math.sin((2 * Math.PI * f0 * (h + 1) * i) / sr);
+      const phase = phases?.[h] ?? 0;
+      v += weights[h] * Math.sin((2 * Math.PI * f0 * (h + 1) * i) / sr + phase);
     }
-    out[i] = v / weights.reduce((a, b) => a + b, 0);
+    out[i] = v / ampSum;
   }
   return out;
 }

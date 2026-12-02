@@ -4,8 +4,11 @@
  * Turns a raw capture (timed pitch samples with confidence scores) into a
  * robust low/high boundary estimate:
  *
- * 1. Filter to confident detections only (CONFIDENCE_THRESHOLD).
- * 2. Median-filter the sequence (kills single-frame octave flips).
+ * 1. Mark samples below the confidence floor as unvoiced (CONFIDENCE_THRESHOLD).
+ * 2. Median-filter the sequence GAP-AWARE: null/unvoiced samples break the
+ *    smoothing window instead of being deleted, so temporally distant
+ *    samples never become adjacent (kills single-frame octave flips without
+ *    smearing separate phrases together).
  * 3. Take percentiles, not extremes — one grunt or squeak must not move
  *    the boundary (PERCENTILE_LOW / PERCENTILE_HIGH).
  * 4. Require a minimum number of usable samples, or report unusable.
@@ -53,13 +56,28 @@ function percentile(sorted: number[], p: number): number {
   return sorted[idx];
 }
 
-/** Sliding median (window 5) to remove isolated single-frame jumps. */
-function medianFilter(values: number[], windowSize = 5): number[] {
+/**
+ * Gap-aware sliding median (window 5) to remove isolated single-frame jumps.
+ *
+ * Null (unvoiced / low-confidence) samples are NOT deleted before filtering.
+ * Deleting them would make samples that are seconds apart suddenly adjacent,
+ * and the window would smooth across phrase boundaries — e.g. the tail of a
+ * low phrase and the head of a high phrase would pull each other toward a
+ * pitch nobody sang. Instead, nulls hold their position: they break the
+ * window (never included) and receive no smoothed value themselves.
+ */
+export function medianFilterGapAware(
+  values: Array<number | null>,
+  windowSize = 5,
+): Array<number | null> {
   const half = Math.floor(windowSize / 2);
-  return values.map((_, i) => {
+  return values.map((v, i) => {
+    if (v === null) return null;
     const window: number[] = [];
-    for (let j = Math.max(0, i - half); j <= Math.min(values.length - 1, i + half); j++) {
-      window.push(values[j]);
+    for (let j = i - half; j <= i + half; j++) {
+      if (j < 0 || j >= values.length) continue;
+      const u = values[j];
+      if (u !== null) window.push(u);
     }
     window.sort((a, b) => a - b);
     return window[Math.floor(window.length / 2)];
@@ -70,22 +88,27 @@ export function analyzePitchSamples(
   samples: PitchSample[],
   confidenceThreshold = CONFIDENCE_THRESHOLD,
 ): RangeAnalysis {
-  const confident = samples
-    .filter((s) => s.midi !== null && s.confidence >= confidenceThreshold)
-    .map((s) => s.midi as number);
+  // Positions are preserved: unvoiced or low-confidence samples become null
+  // (gap markers), never removed — see medianFilterGapAware for why.
+  const voiced = samples.map((s) =>
+    s.midi !== null && s.confidence >= confidenceThreshold ? s.midi : null,
+  );
+  const usableSamples = voiced.filter((v) => v !== null).length;
 
   const result: RangeAnalysis = {
     low: null,
     high: null,
     median: null,
     totalSamples: samples.length,
-    usableSamples: confident.length,
+    usableSamples,
     sufficient: false,
   };
 
-  if (confident.length < MIN_USABLE_SAMPLES) return result;
+  if (usableSamples < MIN_USABLE_SAMPLES) return result;
 
-  const smoothed = medianFilter(confident).sort((a, b) => a - b);
+  const smoothed = medianFilterGapAware(voiced)
+    .filter((v): v is number => v !== null)
+    .sort((a, b) => a - b);
   result.low = Math.round(percentile(smoothed, PERCENTILE_LOW) * 10) / 10;
   result.high = Math.round(percentile(smoothed, PERCENTILE_HIGH) * 10) / 10;
   result.median = Math.round(percentile(smoothed, 50) * 10) / 10;
