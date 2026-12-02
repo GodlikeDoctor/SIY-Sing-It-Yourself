@@ -146,9 +146,16 @@ const MIN_PEAK_CORRELATION = 0.4;
  * locks onto a subharmonic multiple and reports a pitch one or more octaves
  * too LOW — this exact bug failed 13/38 tests on clean sines before the
  * rule was corrected. Choosing the first strong peak instead rejects those
- * multiples. Validated against clean sines and harmonic-rich signals in
- * tests/pitch-detection.test.ts. Method, measurements, and remaining
- * limitations are documented in ADR-010.
+ * multiples.
+ *
+ * Scope of validity: this rule is verified against the synthetic corpus in
+ * tests/pitch-detection.test.ts (clean sines, harmonic-rich tones with
+ * varied amplitudes/phases, missing fundamentals, vibrato, glides, octave
+ * transitions, noise, at 16/44.1/48 kHz). It is NOT a proof of universal
+ * correctness: real-microphone conditions not covered by the corpus —
+ * e.g. strong low-frequency rumble raising the long-lag baseline, or
+ * windows shorter than a few periods of the true f0 — can still produce
+ * octave errors in either direction. See ADR-010 for the honest list.
  */
 const OCTAVE_TOLERANCE = 0.9;
 
@@ -198,10 +205,10 @@ export function detectPitchDetailed(buffer: Float32Array, sampleRate: number): P
   if (peaks.length === 0) return null;
 
   // Peak selection: choose the FIRST peak (shortest lag) whose strength is
-  // at least OCTAVE_TOLERANCE x the strongest. For periodic signals the true
-  // period is the first strong peak; its multiples correlate at least as
-  // strongly and must not be chosen (that would be a subharmonic error).
-  // Documented in ADR-010.
+  // at least OCTAVE_TOLERANCE x the strongest. On the tested synthetic
+  // corpus the true period is the first strong peak; its multiples correlate
+  // at least as strongly and must not be chosen (that would be a
+  // subharmonic error). Behavior and limits documented in ADR-010.
   let chosenLag = peaks[peaks.length - 1];
   for (const lag of peaks) {
     if (corr[lag] >= bestCorr * OCTAVE_TOLERANCE) {
