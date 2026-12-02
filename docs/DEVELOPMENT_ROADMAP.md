@@ -9,7 +9,7 @@
 | 0.1a | Home screen navigation shell | ✅ Done |
 | 0.1b | Song upload, storage, playback | ✅ Done |
 | 0.1c | Key/BPM/chord analysis, vocal range, transposition, arrangements | ✅ Done (field-tested) |
-| 0.2 | Vocal separation and melody extraction | 🔄 Engine layer done + review-corrected (branch `feature/vocal-range-engine`), guided UI pending review |
+| 0.2 | Vocal separation and melody extraction | 🔄 Engine + guided range UI done (branch `feature/vocal-range-engine`), merge pending review |
 | 0.3 | Harmony generation | ⬜ Future |
 | 0.4 | Individual vocal parts and practice tracks | ⬜ Future |
 | 0.5 | Multiple singers and assigned parts | ⬜ Future |
@@ -24,6 +24,16 @@
 - Note: each new Codespace URL = fresh browser storage, so songs/vocal range must be re-added per codespace. (Local-first storage working as designed; a non-issue once the PWA is hosted at a stable URL.)
 
 ## Development Log
+
+### 2026-12-02 — v0.2 guided vocal-range UI (branch `feature/vocal-range-engine`, NOT merged)
+
+Approved UI phase, built per requirements:
+
+- **`guidedFlow.ts`** — pure, React-free state machine (`GuidedFlowController`): intro → mic-request → countdown(3s) → recording(5s, low) → transition(2.5s) → countdown → recording(5s, high) → analyzing → results. Uses the existing `PitchTracker` capture API and `analyzePitchSamples()`; engine untouched. Independent retakes re-record one register and preserve the other's analysis. Safety: phase-gated begin/retake (no duplicate sessions), a session token invalidates stale async continuations, every timer is tracked and cleared on phase exit/cancel/dispose, mic released at session end, cancel, and unmount; truncated captures surface as quality feedback rather than a crash. Quality flag is per-register sticky — a good high take can't mask a bad low one.
+- **`GuidedVocalRangeScreen.tsx`** — renders controller state only. Encouraging copy ("comfortable only — if it strains, it doesn't count"), LOW/HIGH badges, big countdown, pulsing recording indicator with progress bar and seconds-left, per-register quality feedback, per-register retake buttons, explicit save via existing `vocalRangeStore`, saved-range display on intro. Graceful mic-denied recovery copy + retry. Old `VocalRangeScreen.tsx` preserved unmodified; App routes to the new screen.
+- **Tests: 59 → 72.** New `tests/guided-flow.test.ts` (13 tests, fake timers + scripted fake tracker): full phase walk, analyzed note accuracy, mic release after session, mic-denied path + retry, zero timers after completion, cancel-during-countdown leaves no timers and no resurrection, dispose-during-recording cleanup, truncated capture → quality issue, duplicate begin/retake guards, retake(low) preserves high result, quality flag clears on successful retake.
+
+Verified: 72/72 passing, production build clean, and the flow exercised end-to-end in headless Chromium with a fake microphone (intro → countdown → recording → transition → results → save prompt all render correctly at 390px wide).
 
 ### 2026-12-02 — Final review correction: nulls terminate the smoothing window (branch `feature/vocal-range-engine`, NOT merged)
 

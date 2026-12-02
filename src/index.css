@@ -481,3 +481,104 @@ body {
   color: var(--text-muted);
   font-size: 0.85rem;
 }
+
+/* --- Guided vocal range (v0.2) --- */
+.guided-tips {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.95rem;
+  color: var(--text-muted, #9aa4b2);
+}
+
+.guided-status {
+  text-align: center;
+  padding: 32px 0;
+}
+
+.register-badge {
+  display: inline-block;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+}
+
+.register-badge-low {
+  background: rgba(96, 165, 250, 0.18);
+  color: #60a5fa;
+}
+
+.register-badge-high {
+  background: rgba(250, 171, 96, 0.18);
+  color: #faa860;
+}
+
+.countdown-display,
+.recording-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 28px 0;
+}
+
+.countdown-number {
+  font-size: 5rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--accent, #7c9eff);
+}
+
+.countdown-hint {
+  color: var(--text-muted, #9aa4b2);
+  font-size: 0.9rem;
+}
+
+.recording-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ef4444;
+  animation: recording-pulse 1s ease-in-out infinite;
+}
+
+@keyframes recording-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+
+.recording-label {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.progress-track {
+  width: 100%;
+  max-width: 320px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent, #7c9eff);
+  transition: width 100ms linear;
+}
+
+.result-card-missing {
+  opacity: 0.75;
+}
+
+.retake-button {
+  margin-top: 10px;
+  font-size: 0.85rem;
+  padding: 8px 14px;
+}
