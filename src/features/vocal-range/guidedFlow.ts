@@ -52,7 +52,8 @@ export interface GuidedFlowState {
   progress: number;
   low: RegisterResult | null;
   high: RegisterResult | null;
-  /** Set when the most recent take lacked enough confident samples. */
+  /** Set per register when its latest take lacked enough confident samples;
+   *  cleared only by a successful take of the same register. */
   qualityIssue: Register | null;
 }
 
@@ -245,7 +246,11 @@ export class GuidedFlowController {
 
   private applyResult(register: Register, result: RegisterResult): void {
     const patch: Partial<GuidedFlowState> = { [register]: result };
-    patch.qualityIssue = result.analysis.sufficient ? null : register;
+    if (!result.analysis.sufficient) {
+      patch.qualityIssue = register;
+    } else if (this.state.qualityIssue === register) {
+      patch.qualityIssue = null; // a successful take clears its own flag
+    }
     this.setState(patch);
   }
 
