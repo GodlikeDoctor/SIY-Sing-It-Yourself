@@ -7,7 +7,8 @@
 
 **Date:** 2026-12-01
 **Decision:** `detectPitchDetailed()` in `src/audio-engine/analysis/dsp.ts` is the single pitch detector for the engine. Method: RMS silence gate (0.01), normalized autocorrelation with O(1) per-lag normalization via prefix-sum energy, local-maxima peak collection above a 0.4 correlation floor, **first-strong-peak selection** (first peak ≥ 0.9× the strongest), parabolic interpolation for sub-sample accuracy, and a confidence value equal to the chosen peak's normalized correlation. Search band 60–1000 Hz.
-**Reasoning:** Autocorrelation's peaks for a periodic signal sit at the true period T and its multiples 2T, 3T… The multiples correlate at least as strongly as T, so "highest peak wins" and "longest lag within tolerance" both pick subharmonic multiples and report the pitch one or more octaves too low. The first-strong-peak rule exploits the fact that the true period is always the *first* strong peak.
+**Reasoning:** Autocorrelation's peaks for a periodic signal sit at the true period T and its multiples 2T, 3T… The multiples correlate at least as strongly as T, so "highest peak wins" and "longest lag within tolerance" both pick subharmonic multiples and report the pitch one or more octaves too low. The first-strong-peak rule exploits the observation that — across our tested synthetic corpus — the true period is the *first* strong peak.
+**Scope of validity (review qualification):** this describes tested behavior on the synthetic corpus in `tests/pitch-detection.test.ts` (clean sines; harmonic-rich tones with varied amplitudes *and* phases; missing-fundamental variations; vibrato; glides; noise; silence; octave transitions; 16, 44.1, and 48 kHz sample rates; short voiced windows with noise floors). It is not a claim of universal correctness: conditions outside the corpus — strong low-frequency rumble lifting the long-lag baseline, windows shorter than a few periods of the true f0, or heavily distorted sources — can still produce octave errors in either direction. The rule should be re-validated against real microphone recordings before any future change to tolerance values.
 **Measured accuracy (16 kHz synthetic signals, see dev log 2026-12-01):**
 - Clean sines 82–880 Hz: ≤ 0.1 cents error, confidence ≥ 0.998
 - Harmonic-rich tones with the fundamental weaker than its harmonics: ≤ 0.1 cents, confidence ≈ 1.0
@@ -21,6 +22,7 @@
 3. **Background music while recording** can be detected as the user's pitch; confidence filtering reduces but does not remove this. The guided UI (v0.2, pending review) should instruct a quiet environment.
 4. **Vocal strain cannot be detected** — the range result is what the mic heard, not what is healthy. Product copy must keep the "comfortable range" framing.
 5. Synthetic test signals are deterministic and cleaner than real microphones; the 0.6 confidence threshold was chosen so all pitched synthetic signals pass (lowest observed: 0.921 on glides) while noise falls below it — real-world thresholds may need tuning after the first device field test.
+6. *(Added 2026-12-02)* Range-boundary smoothing is gap-aware: null/unvoiced samples break the median-filter window rather than being deleted, so separated phrases are never smoothed together. This is covered by regression tests but, like the detector itself, has only been verified on synthetic sequences.
 
 ## ADR-009 — Vitest as the test framework
 

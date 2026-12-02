@@ -9,7 +9,7 @@
 | 0.1a | Home screen navigation shell | ✅ Done |
 | 0.1b | Song upload, storage, playback | ✅ Done |
 | 0.1c | Key/BPM/chord analysis, vocal range, transposition, arrangements | ✅ Done (field-tested) |
-| 0.2 | Vocal separation and melody extraction | 🔄 Engine layer done (branch `feature/vocal-range-engine`), guided UI pending review |
+| 0.2 | Vocal separation and melody extraction | 🔄 Engine layer done + review-corrected (branch `feature/vocal-range-engine`), guided UI pending review |
 | 0.3 | Harmony generation | ⬜ Future |
 | 0.4 | Individual vocal parts and practice tracks | ⬜ Future |
 | 0.5 | Multiple singers and assigned parts | ⬜ Future |
@@ -24,6 +24,16 @@
 - Note: each new Codespace URL = fresh browser storage, so songs/vocal range must be re-added per codespace. (Local-first storage working as designed; a non-issue once the PWA is hosted at a stable URL.)
 
 ## Development Log
+
+### 2026-12-02 — v0.2 review corrections: gap-aware smoothing + expanded test corpus (branch `feature/vocal-range-engine`, NOT merged)
+
+Two review items addressed; no UI changes, no merge.
+
+1. **Gap-aware median filtering.** `medianFilterGapAware()` replaces delete-then-smooth: null/low-confidence samples hold their position and break the smoothing window instead of making temporally distant samples adjacent. Previously a 4-sample pitch run at the end of a phrase (separated from the next phrase by silence) could be erased by cross-gap smoothing; regression tests now cover silence gaps, low-confidence "breath" gaps, separated low/high phrases, and window non-crossing at the unit level.
+2. **Expanded pitch-detection corpus (+20 tests, 38 → 58).** New coverage: harmonic combinations with uneven amplitudes and shifted phases (4 cases), missing-fundamental variations (absent, 5% amplitude, absent + phase-shifted), 44.1 kHz and 48 kHz sample rates (sine, harmonic-rich, silence at each), and short voiced/noisy transitions (100 ms voiced windows, noise-only windows, SNR ~12 dB voiced+noise mix).
+3. **Documentation qualification.** The first-strong-peak rule in dsp.ts and ADR-010 now describes tested behavior on the synthetic corpus with an explicit "not universally correct" scope statement, instead of reading as a general proof.
+
+**Test results: 58/58 passing**, production build clean. All new detector tests passed on first run — no code changes to `detectPitchDetailed` were needed for the expanded corpus; the only engine change was the gap-aware filter.
 
 ### 2026-12-01 — v0.2 engine layer: pitch detection v2 + automated tests (branch `feature/vocal-range-engine`, NOT merged)
 
