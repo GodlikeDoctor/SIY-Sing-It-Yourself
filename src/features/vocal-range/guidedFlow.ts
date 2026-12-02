@@ -1,18 +1,28 @@
 /**
- * Guided vocal-range flow: a small state machine that walks the user through
- * mic permission → countdown → low recording → transition → high recording →
- * analysis → results, with independent retakes.
+ * Guided vocal-range capture — pure state machine (no React, no DOM beyond
+ * timers). The screen subscribes to state; all timing, mic lifecycle, and
+ * analysis live here so the flow is unit-testable with fake trackers and
+ * fake timers (tests/guided-flow.test.ts).
  *
- * The controller owns ALL timers and the mic session. Every phase exit,
- * cancel(), and dispose() clears them, so nothing can fire after the flow
- * has moved on. Async mic requests are guarded by a session token so a
- * stale continuation can never resurrect a cancelled session.
+ * Flow: intro → mic-request → countdown(low) → recording(low)
+ *     → transition → countdown(high) → recording(high) → analyzing → results
+ *
+ * Independent retakes: from results, retake('low' | 'high') re-records only
+ * that register; the other register's analysis is preserved untouched.
+ *
+ * Safety rules:
+ * - One recording session at a time; begin()/retake() no-op unless the
+ *   phase allows them (no duplicate sessions, no race between takes).
+ * - Every scheduled timer is tracked and cleared on phase exit, cancel(),
+ *   and dispose() — nothing outlives the controller.
+ * - The microphone is released when a session ends, is cancelled, or the
+ *   screen unmounts. PitchTracker itself is unchanged (engine preserved).
  */
 
 import {
   analyzePitchSamples,
-  type PitchAnalysisResult,
   type PitchSample,
+  type RangeAnalysis,
 } from '../../audio-engine/analysis/pitchAnalysis';
 
 export type Register = 'low' | 'high';
@@ -28,32 +38,29 @@ export type GuidedPhase =
   | 'results';
 
 export interface RegisterResult {
-  analysis: PitchAnalysisResult;
+  analysis: RangeAnalysis;
   samples: PitchSample[];
 }
 
 export interface GuidedFlowState {
   phase: GuidedPhase;
-  /** Which register is (or was last) active — drives the low/high badge. */
+  /** Register currently being (or about to be) recorded. */
   register: Register | null;
-  /** Seconds remaining in the countdown phase; null outside countdown. */
+  /** Seconds remaining during 'countdown' (3..1). */
   countdown: number | null;
-  /** 0..1 recording progress for the progress bar; 1 during analysis. */
+  /** 0..1 elapsed progress during 'recording'. */
   progress: number;
   low: RegisterResult | null;
   high: RegisterResult | null;
-  /**
-   * Per-register quality flags. Independent booleans (not a single
-   * "latest issue" field) so a low AND a high failure are both preserved
-   * until each register is individually retaken successfully.
-   */
+  /** Independent per-register quality flags: a failed take sets only its own
+   *  flag, a successful take clears only its own — both can be set at once. */
   qualityIssues: Record<Register, boolean>;
 }
 
-/** Structural subset of PitchTracker the flow needs — easy to fake in tests. */
+/** The slice of PitchTracker the flow needs (structural — engine untouched). */
 export interface CaptureTracker {
   start(): Promise<void>;
-  startCapture(intervalMs: number): void;
+  startCapture(intervalMs?: number): void;
   stopCapture(): PitchSample[];
   stop(): void;
 }
@@ -61,27 +68,25 @@ export interface CaptureTracker {
 export interface GuidedFlowOptions {
   createTracker: () => CaptureTracker;
   onChange: (state: GuidedFlowState) => void;
-  countdownSeconds?: number;
-  recordMs?: number;
-  transitionMs?: number;
-  progressTickMs?: number;
-  captureIntervalMs?: number;
+  countdownSeconds?: number; // default 3
+  recordMs?: number; // default 5000
+  transitionMs?: number; // default 2500
+  progressTickMs?: number; // default 100
+  captureIntervalMs?: number; // default 50 (matches engine default)
 }
 
-export const COUNTDOWN_SECONDS = 3;
-export const RECORD_MS = 5000;
-export const TRANSITION_MS = 2500;
-export const PROGRESS_TICK_MS = 100;
-export const CAPTURE_INTERVAL_MS = 50;
-/** 5 s at 50 ms intervals ≈ 100 samples; far below that means interruption. */
-export const MIN_EXPECTED_SAMPLES = 20;
+const COUNTDOWN_SECONDS = 3;
+const RECORD_MS = 5000;
+const TRANSITION_MS = 2500;
+const PROGRESS_TICK_MS = 100;
+const CAPTURE_INTERVAL_MS = 50;
+/** Fewer samples than this back from a take means the capture was cut short. */
+const MIN_EXPECTED_SAMPLES = 20;
 
 export class GuidedFlowController {
+  private readonly opts: Required<Omit<GuidedFlowOptions, 'createTracker' | 'onChange'>>;
   private readonly createTracker: () => CaptureTracker;
   private readonly emit: (state: GuidedFlowState) => void;
-  private readonly opts: Required<
-    Omit<GuidedFlowOptions, 'createTracker' | 'onChange'>
-  >;
 
   private state: GuidedFlowState = {
     phase: 'intro',
@@ -254,40 +259,38 @@ export class GuidedFlowController {
     }
   }
 
-  /**
-   * Store a register result and set ITS quality flag independently —
-   * the other register's result and flag are never touched here.
-   */
   private applyResult(register: Register, result: RegisterResult): void {
     const qualityIssues = { ...this.state.qualityIssues };
     qualityIssues[register] = !result.analysis.sufficient;
     this.setState({ [register]: result, qualityIssues });
   }
 
-  /** Session is over (results reached): release the mic. */
+  /** Session finished (both registers or a retake): release mic, show results. */
   private endSession(): void {
-    if (this.tracker) {
-      this.tracker.stop();
-      this.tracker = null;
-    }
+    this.releaseTracker();
     this.clearTimers();
     this.sessionToken++;
     this.setState({ phase: 'results', register: null, countdown: null, progress: 0 });
   }
 
-  /** Stop capture (best effort), release the mic, clear every timer. */
+  /** Stop capture + timers + mic without changing results. */
   private haltSession(): void {
+    this.sessionToken++;
+    this.clearTimers();
     if (this.tracker) {
       try {
         this.tracker.stopCapture();
       } catch {
-        // capture may not have started — nothing to stop
+        /* not capturing — fine */
       }
-      this.tracker.stop();
-      this.tracker = null;
     }
-    this.clearTimers();
-    this.sessionToken++;
+    this.releaseTracker();
+  }
+
+  private releaseTracker(): void {
+    const tracker = this.tracker;
+    this.tracker = null;
+    tracker?.stop();
   }
 
   private clearTimers(): void {

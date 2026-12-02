@@ -1,232 +1,246 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { PitchTracker } from '../../audio-engine/capture/PitchTracker';
-import { midiToNoteName } from '../../audio-engine/analysis/musicTheory';
-import { saveVocalRange } from '../../storage/vocalRangeStore';
+/**
+ * Guided Vocal Range — v0.2 guided capture experience.
+ *
+ * Two short exercises (low, then high), a countdown before each, automatic
+ * five-second takes, then instant feedback. Tone: encouraging, never an
+ * audition. All timing/mic logic lives in GuidedFlowController (pure TS);
+ * this component only renders state and forwards button presses.
+ */
+
+import { useEffect, useRef, useState } from 'react';
+import { PitchTracker } from '../../audio-engine/analysis/PitchTracker';
+import { getVocalRange, saveVocalRange } from '../../storage/vocalRangeStore';
+import { midiToNoteName } from '../../utils/musicTheory';
 import {
   GuidedFlowController,
   type GuidedFlowState,
   type Register,
 } from './guidedFlow';
 
-interface Props {
-  onDone: () => void;
+interface GuidedVocalRangeScreenProps {
+  onBack: () => void;
 }
 
 const REGISTER_COPY: Record<Register, { title: string; cue: string; badge: string }> = {
   low: {
-    title: 'Low notes first',
-    cue: 'Sing a comfortable low note — no need to push. "Mmm" on a hum works great.',
+    title: 'First: your low notes',
+    cue: 'When the countdown ends, sing the lowest note that still feels easy. A steady “ah” is perfect.',
     badge: 'LOW',
   },
   high: {
-    title: 'Now the high notes',
-    cue: 'Slide up to a comfortable high note. If it strains, that\u2019s your spot — hold there.',
+    title: 'Now: your high notes',
+    cue: 'Same idea, up high — the highest note that still feels comfortable. Never push or strain.',
     badge: 'HIGH',
   },
 };
 
-/**
- * Guided vocal-range flow. The controller (pure TS state machine) owns the
- * timing, mic session, and analysis; this component only renders its state
- * and forwards button taps. Nothing here writes to storage except the
- * explicit Save button — the previously saved range stays untouched until
- * the user confirms the new results.
- */
-export function GuidedVocalRangeScreen({ onDone }: Props) {
-  const controller = useMemo(
-    () =>
-      new GuidedFlowController({
-        createTracker: () => new PitchTracker(),
-        onChange: (s) => setState(s),
-      }),
-    [],
-  );
-  const [state, setState] = useState<GuidedFlowState>(controller.getState());
-  const [saved, setSaved] = useState(false);
-  const [saveError, setSaveError] = useState(false);
-  const savingRef = useRef(false);
+export default function GuidedVocalRangeScreen({ onBack }: GuidedVocalRangeScreenProps) {
+  const [state, setState] = useState<GuidedFlowState | null>(null);
+  const [savedRange, setSavedRange] = useState<{ low: number; high: number } | null>(null);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const controllerRef = useRef<GuidedFlowController | null>(null);
 
-  // Release the mic and stop every timer if the screen unmounts mid-flow.
-  useEffect(() => () => controller.dispose(), [controller]);
+  // Create the controller once; dispose (mic + timers) on unmount.
+  useEffect(() => {
+    const controller = new GuidedFlowController({
+      createTracker: () => new PitchTracker(),
+      onChange: setState,
+    });
+    controllerRef.current = controller;
+    setState(controller.getState());
+    return () => controller.dispose();
+  }, []);
 
-  const copy = state.register ? REGISTER_COPY[state.register] : null;
-  const canSave =
-    state.low !== null &&
-    state.high !== null &&
-    state.low.analysis.sufficient &&
-    state.high.analysis.sufficient;
+  // Load any previously saved range to display on the intro screen.
+  useEffect(() => {
+    void getVocalRange().then((range) => {
+      if (range) setSavedRange({ low: range.low, high: range.high });
+    });
+  }, []);
+
+  // A new recording session invalidates the "saved" confirmation.
+  useEffect(() => {
+    if (state?.phase === 'mic-request') setSavedAt(null);
+  }, [state?.phase]);
+
+  if (!state) return null;
+  const controller = controllerRef.current!;
+
+  const lowNote = state.low?.analysis.sufficient ? state.low.analysis.low : null;
+  const highNote = state.high?.analysis.sufficient ? state.high.analysis.high : null;
+  const canSave = lowNote !== null && highNote !== null;
 
   const handleSave = async () => {
-    // The ONLY write path: explicit button, both registers sufficient.
-    if (savingRef.current || !canSave || !state.low || !state.high) return;
-    savingRef.current = true;
-    try {
-      await saveVocalRange(state.low.analysis.low!, state.high.analysis.high!);
-      setSaved(true);
-    } catch {
-      setSaveError(true);
-    } finally {
-      savingRef.current = false;
-    }
+    if (!canSave) return;
+    const range = await saveVocalRange(Math.round(lowNote), Math.round(highNote));
+    setSavedAt(range.updatedAt);
+    setSavedRange({ low: range.low, high: range.high });
+  };
+
+  const handleBack = () => {
+    controller.dispose();
+    onBack();
   };
 
   return (
-    <main className="screen guided-screen">
+    <div className="screen">
+      <button className="back-button" onClick={handleBack} aria-label="Back to home">
+        ← Back
+      </button>
+
+      <h1 className="placeholder-title">Find Your Range 🎤</h1>
+
       {state.phase === 'intro' && (
-        <section className="card">
-          <h1>Find your vocal range</h1>
-          <p>
-            Two short recordings — five seconds each. First a comfortable low note,
-            then a comfortable high note. We\u2019ll count you in and handle the rest.
+        <>
+          <p className="placeholder-description">
+            Two quick exercises — about 20 seconds total. First your lowest comfortable note, then
+            your highest. This is how SIY picks keys that fit <em>your</em> voice.
           </p>
           <ul className="guided-tips">
-            <li>Find a quiet spot if you can.</li>
-            <li>Hold the note steady, like a long \u201caaaaah\u201d.</li>
-            <li>Comfortable beats impressive — this isn\u2019t an audition.</li>
+            <li>🤫 Find a quiet-ish spot (the TV can sing too, and it confuses us)</li>
+            <li>🎶 Hold a steady “ah” — nothing fancy</li>
+            <li>😌 Comfortable only. If it strains, it doesn’t count</li>
           </ul>
+          {savedRange && (
+            <p className="placeholder-description">
+              Your saved range: <strong>{midiToNoteName(savedRange.low)}–{midiToNoteName(savedRange.high)}</strong>
+            </p>
+          )}
           <button className="primary-button" onClick={() => controller.begin()}>
-            I\u2019m ready
+            🎤 Let’s find my range
           </button>
-        </section>
+        </>
       )}
 
       {state.phase === 'mic-request' && (
-        <section className="card">
-          <h1>One quick thing…</h1>
-          <p>We need your microphone to hear you sing. Your browser will ask — tap Allow.</p>
-          <p className="muted">Audio is analyzed on your device and never uploaded.</p>
-        </section>
+        <>
+          <p className="placeholder-description">
+            One moment — asking your browser for the microphone so we can hear you…
+          </p>
+          <div className="guided-status" aria-live="polite">🎙️ Requesting microphone…</div>
+        </>
       )}
 
       {state.phase === 'mic-denied' && (
-        <section className="card">
-          <h1>No microphone access</h1>
-          <p>
-            We can\u2019t hear you without the mic. If you tapped Block by accident,
-            allow microphone access in your browser\u2019s site settings, then try again.
+        <>
+          <p className="placeholder-description">
+            We can’t hear you without the mic — your browser blocked access. Turn on microphone
+            permission for this site (usually the lock icon by the address bar), then try again.
+            No worries, this happens all the time.
           </p>
           <button className="primary-button" onClick={() => controller.retry()}>
-            Try again
+            ↺ Try again
           </button>
+        </>
+      )}
+
+      {state.phase === 'countdown' && state.register && (
+        <>
+          <p className="placeholder-description">{REGISTER_COPY[state.register].cue}</p>
+          <div className="countdown-display" aria-live="assertive">
+            <span className={`register-badge register-badge-${state.register}`}>
+              {REGISTER_COPY[state.register].badge}
+            </span>
+            <span className="countdown-number">{state.countdown}</span>
+            <span className="countdown-hint">Get ready…</span>
+          </div>
           <button className="secondary-button" onClick={() => controller.cancel()}>
-            Back
+            Cancel
           </button>
-        </section>
+        </>
       )}
 
-      {state.phase === 'countdown' && copy && (
-        <section className="card">
-          <span className={`register-badge register-badge-${state.register}`}>{copy.badge}</span>
-          <h1>{copy.title}</h1>
-          <p>{copy.cue}</p>
-          <div className="countdown-number" aria-live="polite">
-            {state.countdown}
+      {state.phase === 'recording' && state.register && (
+        <>
+          <div className="recording-display" aria-live="polite">
+            <span className={`register-badge register-badge-${state.register}`}>
+              {REGISTER_COPY[state.register].badge}
+            </span>
+            <span className="recording-dot" aria-hidden="true" />
+            <span className="recording-label">Recording — hold that note!</span>
+            <div className="progress-track">
+              <div className="progress-fill" style={{ width: `${Math.round(state.progress * 100)}%` }} />
+            </div>
+            <span className="countdown-hint">
+              {Math.max(0, Math.ceil(5 * (1 - state.progress)))}s left
+            </span>
           </div>
-          <p className="muted">Get ready…</p>
-        </section>
-      )}
-
-      {state.phase === 'recording' && copy && (
-        <section className="card">
-          <span className={`register-badge register-badge-${state.register}`}>{copy.badge}</span>
-          <h1>You\u2019re doing great</h1>
-          <p className="recording-status">
-            <span className="recording-dot" aria-hidden="true" /> Recording — keep holding that note
-          </p>
-          <div className="progress-track">
-            <div
-              className="progress-fill"
-              style={{ width: `${Math.round(state.progress * 100)}%` }}
-            />
-          </div>
-        </section>
+          <button className="secondary-button" onClick={() => controller.cancel()}>
+            Cancel
+          </button>
+        </>
       )}
 
       {state.phase === 'transition' && (
-        <section className="card">
-          <h1>Nice — that\u2019s the low one done</h1>
-          <p>Take a breath. The high note is up next.</p>
-        </section>
+        <div className="guided-status" aria-live="polite">
+          <p className="placeholder-description">
+            Nice one! 🎉 Take a breath — next up, your high notes.
+          </p>
+        </div>
       )}
 
       {state.phase === 'analyzing' && (
-        <section className="card">
-          <h1>Listening back…</h1>
-          <p>Finding your lowest and highest notes.</p>
-        </section>
+        <div className="guided-status" aria-live="polite">
+          <p className="placeholder-description">Listening back… almost there.</p>
+        </div>
       )}
 
       {state.phase === 'results' && (
-        <section className="card">
-          <h1>Your range</h1>
-          <div className="results-notes">
-            <div>
-              <span className="muted">Lowest</span>
-              <strong>
-                {state.low?.analysis.low != null ? midiToNoteName(state.low.analysis.low) : '—'}
-              </strong>
-            </div>
-            <div>
-              <span className="muted">Highest</span>
-              <strong>
-                {state.high?.analysis.high != null ? midiToNoteName(state.high.analysis.high) : '—'}
-              </strong>
-            </div>
-          </div>
-
+        <>
           {!state.qualityIssues.low && !state.qualityIssues.high && canSave && (
-            <p>Lovely sound. Save this range, or retake either side if it felt off.</p>
+            <p className="placeholder-description">
+              Here’s your range — nicely done! 🎉
+            </p>
           )}
 
           {(state.qualityIssues.low || state.qualityIssues.high) && (
-            <p>
+            <p className="placeholder-description" role="alert">
               {state.qualityIssues.low && state.qualityIssues.high ? (
                 <>
-                  We couldn\u2019t hear either take clearly enough — no worries, it happens.
-                  A quieter room and a steady \u201caaaah\u201d usually fixes it. Retake each side below.
+                  We couldn’t quite hear either take — maybe it was too quiet, too short, or the
+                  room was noisy. No big deal: redo each one below whenever you’re ready.
                 </>
               ) : (
                 <>
-                  The{' '}
+                  We couldn’t quite hear your{' '}
                   <strong>{state.qualityIssues.low ? 'low' : 'high'}</strong> take — maybe it was
-                  background noise or the note wandered. Retake just that side; the other one came
-                  through fine.
+                  too quiet, too short, or the room was noisy. No big deal: you can redo just that
+                  one below. Your other take came through fine, so it’s staying put.
                 </>
               )}
             </p>
           )}
 
-          <div className="button-row">
-            <button className="secondary-button retake-button" onClick={() => controller.retake('low')}>
-              Retake low
-            </button>
-            <button className="secondary-button retake-button" onClick={() => controller.retake('high')}>
-              Retake high
-            </button>
+          <div className="result-cards">
+            <div className={`result-card ${lowNote === null ? 'result-card-missing' : ''}`}>
+              <span className="result-label">Lowest</span>
+              <span className="result-value">{lowNote !== null ? midiToNoteName(lowNote) : '—'}</span>
+              <button className="secondary-button retake-button" onClick={() => controller.retake('low')}>
+                ↺ Redo low
+              </button>
+            </div>
+            <div className={`result-card ${highNote === null ? 'result-card-missing' : ''}`}>
+              <span className="result-label">Highest</span>
+              <span className="result-value">{highNote !== null ? midiToNoteName(highNote) : '—'}</span>
+              <button className="secondary-button retake-button" onClick={() => controller.retake('high')}>
+                ↺ Redo high
+              </button>
+            </div>
           </div>
 
-          {canSave && !saved && (
-            <button className="primary-button" onClick={handleSave}>
-              Save my range
+          {canSave && savedAt === null && (
+            <button className="primary-button" onClick={() => void handleSave()}>
+              💾 Save my range
             </button>
           )}
-          {saveError && <p className="muted">Couldn\u2019t save just now — try again.</p>}
-          {saved && (
-            <>
-              <p>\uD83C\uDF89 Saved! Your range is ready to use.</p>
-              <button className="primary-button" onClick={onDone}>
-                Done
-              </button>
-            </>
+          {savedAt !== null && (
+            <p className="placeholder-description">
+              ✓ Saved! Songs will now suggest keys around {midiToNoteName(Math.round(lowNote!))}–
+              {midiToNoteName(Math.round(highNote!))}.
+            </p>
           )}
-        </section>
+        </>
       )}
-
-      {(state.phase === 'countdown' || state.phase === 'recording' || state.phase === 'transition') && (
-        <button className="secondary-button cancel-button" onClick={() => controller.cancel()}>
-          Cancel
-        </button>
-      )}
-    </main>
+    </div>
   );
 }
